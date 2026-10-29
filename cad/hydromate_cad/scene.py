@@ -61,16 +61,11 @@ def full(step_dir, out_png):
         py = hy + parts.PROBE_R * math.sin(math.radians(ang))
         d = P.PROBE_D[key][0]
         items.append((cq.Solid.makeCylinder(d / 2, 220, V(px, py, 110)), "#444"))
-    # nivel: brida, tubo, punta
-    lx, ly = lid_layout.HOLES['Nivel (PVC 3/4")'][:2]
-    pipe_len = P.level_pipe_len()
-    br_z = P.LEVEL_FROM_FLOOR - P.HFLOAT_AXIS
-    items += [(S("level_top").translate(V(lx, ly, H)), "#7fb685"),
-              (cq.Solid.makeCylinder(P.PIPE_OD[0] / 2, pipe_len, V(lx, ly, br_z + 49)), "#e8e8e8"),
-              (S("level_bracket").translate(V(lx, ly, br_z)), "#7fb685"),
-              (cq.Solid.makeCylinder(5, 30, V(lx - 15, ly, P.LEVEL_FROM_FLOOR), V(1, 0, 0)), "#f1c40f"),
-              (cq.Solid.makeCylinder(13, 22, V(lx + 40, ly, P.LEVEL_FROM_FLOOR), V(0, 1, 0))
-               .translate(V(0, -11, 0)), "#f1c40f")]
+    # flotador horizontal montado en la pared frontal (cuerpo afuera, brazo adentro)
+    fx, fz, yw = P.HFLOAT_X, P.LEVEL_FROM_FLOOR, -W / 2
+    items += [(cq.Solid.makeCylinder(9, 18, V(fx, yw - 14, fz), V(0, 1, 0)), "#f1c40f"),
+              (cq.Solid.makeCylinder(4, 45, V(fx, yw + 4, fz), V(0, 1, 0)), "#f1c40f"),
+              (cq.Solid.makeCylinder(13, 22, V(fx - 11, yw + 55, fz), V(1, 0, 0)), "#f1c40f")]
     # AQUA y CTRL en la pared frontal
     a = pods.AQUA
     z_aqua = BODY_H - 20 - (a.h + 16)
@@ -91,7 +86,7 @@ def full(step_dir, out_png):
               (S("power_cap").translate(V(px, py, pz + power.H)), "#7fb685")]
     notes = [(0, 0, H + 270, "Torre PVC 6\""),
              (hx + 40, hy, H + 60, "Portasondas\n(pH, TDS, T°)"),
-             (lx - 40, ly, H + 70, "Nivel\n(tubo PVC)"),
+             (fx, yw - 60, fz - 40, "Flotador de nivel\n(en la pared)"),
              (175, -W / 2 - 120, BODY_H + 40, "AQUA"),
              (-160, -W / 2 - 170, z_ctrl + 90, "CTRL-01\n(principal)"),
              (px, py - 60, pz + power.H + 60, "POWER\n(en muro)"),

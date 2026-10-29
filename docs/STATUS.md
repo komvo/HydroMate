@@ -126,10 +126,10 @@ La evidencia real anterior de Android conserva su fecha. Registro en
 Modelado en CadQuery (`cad/`, entorno local `cad/.venv`), resumen en
 `docs/DESIGN_3D.md`: CTRL-01 (caja sellada), POWER-01 (torre vertical para la
 fuente medida 197×130×40), puertos PG9,
-AQUA-01 (portasondas + cápsula), LEVEL-01, LIGHT-01, placas de riel y probetas.
+AQUA-01 (portasondas + cápsula), LIGHT-01, placas de riel y probetas.
 Verificado: sólidos válidos, todas las piezas caben en la K1C, STL/STEP/PNG
 generados por `build.py`. No verificado: impresión, ajuste, estanqueidad,
 temperatura de la fuente. Placas pH/TDS y fuente medidas a mano
 (aprox.), igual que sondas y cables; resto de vendedor. Depósito 580×480, cuerpo 330
-(aprox.); plano de barrenos y ubicación de módulos generado; POWER fuera de la caja. Nivel con flotador horizontal
-en soporte colgado del tubo. Pendiente: rosca del flotador y PCB de luces. DOSE-01 no modelado (decisión pendiente).
+(aprox.); plano de barrenos y ubicación de módulos generado; POWER fuera de la caja. Flotador de nivel horizontal
+montado directo en la pared frontal. Pendiente: PCB de luces. DOSE-01 no modelado (decisión pendiente).

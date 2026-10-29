@@ -11,7 +11,7 @@ documental: `HydroMate_Dossier_Integral_Diseno_3D_28-10-2026.docx`.
 | CTRL-01 principal | `hub_body`, `hub_lid`, `hub_gasket`, `hub_usb_plug`, `hub_mount_*` | ESP32, ADS1115, XL4015, 3× D4184, distribución y todos los puertos; caja sellada |
 | POWER-01 fuente | `power_body`, `power_cap`, `power_mount_flat` | Torre vertical ventilada para la fuente 24 V 197×130×40; CA y 24 V salen por el piso |
 | AQUA-01 agua | `aqua_holder`, `aqua_grommet_*`, `aqua_pod_*`, `aqua_ph_split_grommet`, `aqua_cable_sleeve`, `aqua_mount_flat` | Portasondas pH/TDS/temperatura sobre la tapa + cápsula con PH-4502C, placa TDS y adaptador DS18B20 |
-| LEVEL-01 nivel | `level_top`, `level_bracket` + tubo PVC 3/4" | Brida sobre la tapa (barreno 30 mm), tubo PVC y soporte inferior con placa vertical donde se atornilla el **flotador horizontal** (barreno 22.2 mm, supuesto 1/2" NPT: medir rosca). El brazo queda hacia afuera y el cable sube por el tubo. Con la caja de 33 cm + tapa, el tubo mide ~262 mm y el eje del flotador queda a ~7.5 cm del fondo. No se perfora la pared del depósito bajo el agua |
+| LEVEL-01 nivel | — (sin pieza impresa) | Flotador horizontal montado directo en la pared frontal con su empaque y tuerca (barreno con la herramienta que trae), a ~7.5 cm del fondo y bajo CTRL-01; el cable va directo a la entrada NIV |
 | LIGHT-01 luces | `light_pod_*` | Cápsula pequeña para la interfaz del botón de la lámpara (PCB por medir) |
 | TEMP-A exterior | — (usar modelo descargado) | DS18B20 Solar Shield V2 (Thingiverse 2553127, CC BY): `Base_front/Rear`, `Cap`, `Wall_Mount` |
 | LUX | — (usar modelo descargado) | BH1750 housing (Thingiverse 5818208, CC BY): `Base` + `Dome`, domo blanco/translúcido |
@@ -54,8 +54,8 @@ sólido es inválido.
   cierre al centro de cada lado. La tapa asienta en un borde de 10×10 mm que
   **no** se usa para colgar: un gancho quedaría entre la tapa y el sello.
 - **Dónde va cada módulo** (plano `cad/out/preview/lid_layout.png`):
-  portasondas (barreno Ø51, centro +175/−95 mm desde el centro de la tapa) y
-  nivel (Ø30, centro −185/−100) en la tapa, a 63 y 98 mm libres de la torre.
+  portasondas en la tapa (barreno Ø51, centro +175/−95 mm desde el centro, a
+  63 mm de la torre); flotador de nivel en la pared frontal, bajo CTRL-01.
   AQUA y CTRL-01 con placa plana (VHB o tornillo + arandela ancha) en la
   pared frontal, sin tapar las pinzas: AQUA a la derecha, 20 mm bajo el borde;
   CTRL-01 a la izquierda, con su parte superior ≥75 mm bajo el borde para
@@ -94,7 +94,7 @@ sólido es inválido.
 Referencias (vendedor/modelo descargado), no medidas propias:
 ESP32 DevKit V1 30 pines 51.5×28.3; ADS1115 28.3×17.8; XL4015 hasta 62×26.3
 (variantes 51×26.3×14 y 54×23); D4184 15 A 34×17×12; adaptador DS18B20
-23×20.5; flotador M10; PG9 rosca 15.2 mm.
+23×20.5; PG9 rosca 15.2 mm.
 
 Medidas propias (28/10, aproximadas): fuente 197×130×40, bornes abajo en
 una cara corta, sin ventilador; placa pH 42×33, componentes 12.5 mm de alto,
@@ -106,8 +106,7 @@ Modelos enviados: válvula pinch base 40×45.5, disco Ø30 (SG90, tubo PTFE
 6 mm); BH1750 base 79×40×18, domo Ø40×24; Solar Shield V2 Ø46×~79 total;
 caja ESP32 externa 65×54.5 (confirma placa ~51×28).
 
-**Medir antes de imprimir finales**: rosca y tuerca del flotador horizontal
-(`HFLOAT_HOLE`, supuesto 22.2 mm) y PCB de la interfaz LIGHT-01 (cuando se
+**Medir antes de imprimir finales**: PCB de la interfaz LIGHT-01 (cuando se
 defina el circuito del botón). Al perforar, confirmar el diámetro
 de la torre (168 hidráulico o 160 sanitario) y su posición en la tapa.
 
@@ -137,6 +136,6 @@ Dimensiones de vendedores: [Handson XL4015](https://www.handsontec.com/dataspecs
 [Sigmanortec D4184](https://sigmanortec.ro/en/dual-power-mosfet-module-15a-400w),
 [Thinkrobotics PH-4502C](https://thinkrobotics.com/products/ph4502c-ph-meter),
 [Tinkered ESP32 DevKit V1](https://tinkered.ai/components/esp32-devkit-v1),
-[GX16 Probots](https://probots.co.in/gx16-2-pin-aviation-connector-panel-mount.html),
-[flotador M10](https://www.walmart.com/ip/351874475). Modelos Thingiverse
+[GX16 Probots](https://probots.co.in/gx16-2-pin-aviation-connector-panel-mount.html).
+Modelos Thingiverse
 5367793, 5818208, 2553127 y 4771598 (licencias en cada ZIP).

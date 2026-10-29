@@ -15,7 +15,6 @@ from . import params as P  # noqa: E402
 L, W, _ = P.DEPOT[0]
 HOLES = {   # nombre: (x, y, agujero, diámetro de la pieza que apoya)
     "Portasondas AQUA": (175.0, -95.0, P.LID_HOLE_D[0], parts.PAD_D),
-    "Nivel (PVC 3/4\")": (-185.0, -100.0, P.LEVEL_HOLE_D, P.LEVEL_HOLE_D + 26),
 }
 
 
@@ -56,6 +55,9 @@ def draw(path):
     for name, x, y, w, h, c in wall:
         ax.add_patch(Rectangle((x - w / 2, y - h / 2), w, h, fc=c, ec="#333"))
         ax.text(x, y, name, ha="center", va="center", fontsize=8)
+    ax.plot([P.HFLOAT_X], [-W / 2], "o", color="#f1c40f", mec="#7a5c00", ms=9, zorder=5)
+    ax.text(P.HFLOAT_X, -W / 2 + 22, f"flotador en la pared,\n{P.LEVEL_FROM_FLOOR / 10:.1f} cm del fondo",
+            ha="center", fontsize=7.5, color="#7a5c00")
     ax.text(L / 2 + 20, -W / 2 + 10, "POWER-01: fuera de la caja,\nen muro o soporte,\n≥10 cm sobre el piso",
             fontsize=8, color="#3f6e64", va="bottom")
     ax.text(0, -W / 2 - 50, "FRENTE", ha="center", fontsize=9, weight="bold")

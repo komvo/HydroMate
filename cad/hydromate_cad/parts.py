@@ -106,57 +106,6 @@ def mount_plate(width, height, rail_xs, rail_len, hook=False, screws=True):
     return out
 
 
-# --- LEVEL-01: tallo de nivel con tubo PVC 3/4 in -------------------------------
-SOCKET = 24.0
-
-
-def level_top():
-    """Brida sobre la tapa con casquillo para el tubo; el cable sale por arriba.
-
-    Cortar el tubo a: altura interior del depósito − LEVEL_FROM_FLOOR − 10.
-    """
-    od = P.PIPE_OD[0] + 0.4
-    out = cq.Workplane("XY").circle(P.LEVEL_HOLE_D / 2 + 13).extrude(4)
-    out = C.safe_fillet(out, ">Z", 1.5)
-    out = out.union(cq.Workplane("XY").circle(od / 2 + 3).extrude(SOCKET + 3))
-    out = out.cut(cq.Workplane("XY").workplane(offset=-1).circle(od / 2).extrude(SOCKET + 1))
-    # tapa superior con salida de cable por pasacables TPU
-    out = out.cut(cq.Workplane("XY").workplane(offset=SOCKET - 1).circle(4.5).extrude(10))
-    for ang in (0, 120, 240):
-        a = math.radians(ang + 60)
-        r = P.LEVEL_HOLE_D / 2 + 7
-        out = out.cut(cq.Workplane("XY").center(r * math.cos(a), r * math.sin(a))
-                      .circle(P.M3_CLEAR / 2).extrude(5))
-    return out
-
-
-def level_bracket():
-    """Soporte inferior: casquillo para el tubo y placa vertical del flotador.
-
-    El flotador horizontal atraviesa la placa (tuerca del otro lado); el brazo
-    queda hacia +X y el cable sube al tubo por un barreno del piso del casquillo.
-    Imprimir con la boca del casquillo sobre la cama (placa hacia arriba).
-    """
-    od = P.PIPE_OD[0] + 0.4
-    plate_h, floor_t, w = 45.0, 4.0, od + 6
-    hole = P.HFLOAT_HOLE[0]
-    out = cq.Workplane("XY").box(4, w - 1, plate_h, centered=(True, True, False))
-    out = out.union(cq.Workplane("XY").workplane(offset=plate_h).circle(od / 2 + 3)
-                    .extrude(floor_t + SOCKET))
-    out = out.cut(cq.Workplane("XY").workplane(offset=plate_h + floor_t).circle(od / 2)
-                  .extrude(SOCKET + 1))
-    out = out.cut(cq.Workplane("XY").workplane(offset=plate_h - 1).center(-8, 0).circle(4)
-                  .extrude(floor_t + 2))
-    # barreno en gota: imprime sin soporte con el casquillo sobre la cama
-    r = hole / 2
-    drop = (cq.Workplane("YZ").center(0, P.HFLOAT_AXIS).circle(r).extrude(10, both=True)
-            .union(cq.Workplane("YZ").polyline([(-r * 0.707, P.HFLOAT_AXIS - r * 0.707),
-                                                (r * 0.707, P.HFLOAT_AXIS - r * 0.707),
-                                                (0, P.HFLOAT_AXIS - r * 1.414)])
-                   .close().extrude(10, both=True)))
-    return out.cut(drop)
-
-
 def cable_sleeve(length=16.0, od=5.5):
     """Funda TPU partida: lleva cables de 3–4 mm al rango de sellado del PG9."""
     g = cq.Workplane("XY").circle(od / 2).circle(P.CABLE_D / 2 - 0.25).extrude(length)

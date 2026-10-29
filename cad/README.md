@@ -35,7 +35,7 @@ masa, si cabe en la K1C y supuestos por medir). `out/` es reproducible.
 | `hub.py` | CTRL-01: caja electrónica sellada, tapa, tapón USB |
 | `power.py` | POWER-01: torre vertical ventilada para la fuente y capuchón |
 | `pods.py` | Cápsulas AQUA-01 y LIGHT-01, pasacables partido del pH |
-| `parts.py` | Portasondas, arandelas TPU, placas de montaje, colgador de nivel, probetas |
+| `parts.py` | Portasondas, arandelas TPU, placas de montaje, funda de cable, probetas |
 | `render.py` | Vista previa PNG sin interfaz gráfica |
 | `scene.py` | Depósito con todos los módulos colocados (`scene_full.png`) |
 | `layouts.py`, `lid_layout.py` | Planos 2D: interior de cada módulo, riel y barrenos de la tapa |

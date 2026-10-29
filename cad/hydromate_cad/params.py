@@ -80,17 +80,9 @@ CLIP_HALF, CLIP_DROP = 70.0, 70.0
 RIM_T = (5.0, "N/A")           # solo para la placa con gancho (no recomendada)
 TOWER_OD = (168.0, "REF")      # PVC 6 in; 160 si es sanitario: medir al perforar
 LEVEL_FROM_FLOOR = 75.0        # nivel mínimo a 5–10 cm del fondo
-PIPE_OD = (26.7, "REF")        # PVC 3/4 in cédula 40 para el tallo de nivel
-LEVEL_HOLE_D = 30.0            # broca/sierra copa para el tubo en la tapa
-# Flotador HORIZONTAL (montaje lateral, brazo que sube/baja).
-# Rosca típica 1/2 NPT → barreno ~22 mm; algunos son M12. Medir rosca y tuerca.
-HFLOAT_HOLE = (22.2, "MEDIR")
-HFLOAT_AXIS = 22.0             # eje del flotador sobre el fondo del soporte
-
-
-def level_pipe_len():
-    """Largo del tubo PVC: de la cara superior de la tapa al piso del casquillo inferior."""
-    return DEPOT[0][2] + 24 - (LEVEL_FROM_FLOOR - HFLOAT_AXIS + 49)
+# Flotador horizontal: se monta directo en la pared frontal con su empaque y
+# tuerca (el barreno se hace con la herramienta que trae). Queda bajo CTRL-01.
+HFLOAT_X = -160.0              # mismo eje que CTRL-01 en la pared frontal
 
 
 def size(key):
@@ -101,7 +93,7 @@ def pending():
     """Lista de supuestos que deben medirse antes de imprimir finales."""
     out = [f"COMP.{k} {v[0]}" for k, v in COMP.items() if v[1] == "MEDIR"]
     out += [f"PROBE_D.{k} {v[0]}" for k, v in PROBE_D.items() if v[1] == "MEDIR"]
-    for name in ("HFLOAT_HOLE",):
+    for name in ():
         val = globals()[name]
         if val[1] == "MEDIR":
             out.append(f"{name} {val[0]}")

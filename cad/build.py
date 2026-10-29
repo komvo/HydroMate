@@ -55,8 +55,6 @@ PARTS = {
     "light_pod_body": (pods.LIGHT.body, PETG, "piso sobre la cama"),
     "light_pod_lid": (pods.LIGHT.lid, PETG, "boca abajo, sin soportes"),
     "light_pod_gasket": (pods.LIGHT.gasket, TPU, "plana"),
-    "level_top": (parts.level_top, PETG, "brida sobre la cama"),
-    "level_bracket": (parts.level_bracket, PETG, "boca del casquillo sobre la cama"),
     "coupon_fit": (parts.coupon_fit, PETG, "plana; imprimir PRIMERO"),
     "coupon_rail": (parts.coupon_rail, PETG, "plana; imprimir PRIMERO"),
 }
@@ -125,8 +123,8 @@ def main(argv):
     if do_render and not filters:
         scene.full(str(OUT / "step"), str(OUT / "preview" / "scene_full.png"))
     lines += ["", "*Masa al 100 % de relleno; la real depende de perímetros y relleno.", "",
-              f"Tubo PVC 3/4 in del nivel: cortar a ~{P.level_pipe_len():.0f} mm "
-              "(verificar con el flotador montado).",
+              f"Flotador de nivel: pared frontal, x={P.HFLOAT_X:.0f} mm, "
+              f"{P.LEVEL_FROM_FLOOR:.0f} mm sobre el fondo.",
               f"Holguras en la tapa (mm): {lid_layout.clearances()}", "",
               "## Supuestos por medir antes de la impresión final", ""]
     lines += [f"- {p}" for p in P.pending()]
