@@ -58,7 +58,7 @@ def draw(path):
     ax.plot([P.HFLOAT_X], [-W / 2], "o", color="#f1c40f", mec="#7a5c00", ms=9, zorder=5)
     ax.text(P.HFLOAT_X, -W / 2 + 22, f"flotador en la pared,\n{P.LEVEL_FROM_FLOOR / 10:.1f} cm del fondo",
             ha="center", fontsize=7.5, color="#7a5c00")
-    ax.text(L / 2 + 20, -W / 2 + 10, "POWER-01: fuera de la caja,\nen muro o soporte,\n≥10 cm sobre el piso",
+    ax.text(L / 2 + 20, -W / 2 + 10, "POWER-01: torre sobre base\nRaíz, en el piso junto\nal depósito (11 cm de alto)",
             fontsize=8, color="#3f6e64", va="bottom")
     ax.text(0, -W / 2 - 50, "FRENTE", ha="center", fontsize=9, weight="bold")
     ax.text(0, W / 2 + 20, f"Tapa {L:.0f} × {W:.0f} mm, caja 330 mm de alto", ha="center", fontsize=9)

@@ -131,5 +131,5 @@ Verificado: sólidos válidos, todas las piezas caben en la K1C, STL/STEP/PNG
 generados por `build.py`. No verificado: impresión, ajuste, estanqueidad,
 temperatura de la fuente. Placas pH/TDS y fuente medidas a mano
 (aprox.), igual que sondas y cables; resto de vendedor. Depósito 580×480, cuerpo 330
-(aprox.); plano de barrenos y ubicación de módulos generado; POWER fuera de la caja. Flotador de nivel horizontal
+(aprox.); plano de barrenos y ubicación de módulos generado; POWER sobre la base "Raíz" en el piso. Flotador de nivel horizontal
 montado directo en la pared frontal. Pendiente: PCB de luces. DOSE-01 no modelado (decisión pendiente).

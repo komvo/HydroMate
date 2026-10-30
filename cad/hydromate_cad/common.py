@@ -137,6 +137,27 @@ def engrave(text, z_top, x, y, size=5.0, depth=0.6, angle=0):
             .text(text, size, -depth, kind="bold", halign="center", valign="center"))
 
 
+def bubbles(seed, x_range, z_range, d_range=(4.0, 9.0), n=24, gap=2.5):
+    """Racimo de burbujas sin traslapes (determinista): [(x, z, d)].
+
+    Las grandes tienden a quedar abajo y las chicas arriba, como burbujas que
+    suben; todas < 12 mm para que no pase un dedo.
+    """
+    import random
+    rnd = random.Random(seed)
+    out = []
+    for _ in range(n * 40):
+        if len(out) >= n:
+            break
+        x = rnd.uniform(*x_range)
+        z = rnd.uniform(*z_range)
+        t = (z - z_range[0]) / (z_range[1] - z_range[0])
+        d = d_range[1] - (d_range[1] - d_range[0]) * t * rnd.uniform(0.6, 1.0)
+        if all((x - a) ** 2 + (z - b) ** 2 >= ((d + e) / 2 + gap) ** 2 for a, b, e in out):
+            out.append((x, z, d))
+    return out
+
+
 def zip_arch(x, y, z, along="x"):
     """Puente para cintillo: sujeta tarjetas sin perforar el piso."""
     L, W, H = (8, 5, 4.5) if along == "x" else (5, 8, 4.5)

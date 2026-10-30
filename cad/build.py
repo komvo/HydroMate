@@ -20,13 +20,6 @@ def _plate_hub(hook):
     return parts.mount_plate(140, hub.PAD_H, hub.SLOT_XS, rail, hook=hook)
 
 
-POWER_RAIL = 60.0
-
-
-def _plate_power(hook):
-    return parts.mount_plate(110, POWER_RAIL + 4, power.SLOT_XS, POWER_RAIL, hook=hook)
-
-
 def _plate_pod(pod, hook):
     h = pod.h - 8
     return parts.mount_plate(60, h, (0.0,), h - 6, hook=hook)
@@ -41,7 +34,7 @@ PARTS = {
     "hub_mount_flat": (lambda: _plate_hub(False), PETG, "cara trasera sobre la cama"),
     "power_body": (power.body, PETG, "piso sobre la cama; 234 mm de alto"),
     "power_cap": (power.cap, PETG, "boca abajo, sin soportes"),
-    "power_mount_flat": (lambda: _plate_power(False), PETG, "cara trasera sobre la cama"),
+    "power_stand": (power.stand, PETG, "pie sobre la cama; sin soportes"),
     "aqua_holder": (parts.probe_holder, PETG, "placa sobre la cama, fundas hacia arriba (girar 180°)"),
     "aqua_grommet_ph": (lambda: parts.probe_grommet("ph"), TPU, "brida arriba"),
     "aqua_grommet_tds": (lambda: parts.probe_grommet("tds"), TPU, "brida arriba"),
@@ -67,16 +60,16 @@ def fits_bed(bb):
 def assemblies(S):
     T = cq.Vector
     out = {}
-    if {"hub_body", "hub_lid", "hub_mount_flat", "power_body", "power_cap"} <= S.keys():
-        dx = hub.AD + power.A + 25
-        pz = power.PAD_H - 5 - (POWER_RAIL + 1)
+    if {"hub_body", "hub_lid", "hub_mount_flat", "power_body", "power_cap", "power_stand"} <= S.keys():
+        dx = hub.AD + power.A + 50
+        pz = power.STAND_H
         out["asm_ctrl_power"] = [
             (S["hub_mount_flat"].translate(T(0, hub.BD + 4, 0)), "#c9a66b"),
             (S["hub_body"], "#e9e4d4"),
             (S["hub_lid"].translate(T(0, 0, hub.H_BODY)), "#7fb685"),
-            (S["power_mount_flat"].translate(T(dx, power.B + 4, pz)), "#c9a66b"),
-            (S["power_body"].translate(T(dx, 0, 0)), "#5b8c85"),
-            (S["power_cap"].translate(T(dx, 0, power.H)), "#7fb685")]
+            (S["power_stand"].translate(T(dx, 0, 0)), "#7fb685"),
+            (S["power_body"].translate(T(dx, 0, pz)), "#5b8c85"),
+            (S["power_cap"].translate(T(dx, 0, pz + power.H)), "#a7c4a0")]
     if {"aqua_pod_body", "aqua_pod_lid", "aqua_mount_flat"} <= S.keys():
         a = pods.AQUA
         out["asm_aqua_pod"] = [

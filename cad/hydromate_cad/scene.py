@@ -76,20 +76,17 @@ def full(step_dir, out_png):
     m, p = _on_front_wall(S("hub_body"), S("hub_mount_flat"), hub.BD, -160, z_ctrl)
     lid_c = S("hub_lid").translate(V(-160, -W / 2 - parts.PLATE_T - (hub.BD + 4), z_ctrl + hub.H_BODY))
     items += [(p, "#c9a66b"), (m, "#e9e4d4"), (lid_c, "#7fb685")]
-    # POWER en un panel de muro a la derecha, 10 cm sobre el piso
-    px, py, pz = L / 2 + 160, -60.0, 100.0
-    wall = cq.Solid.makeBox(260, 12, 420, V(px - 130, py + power.B + 4 + parts.PLATE_T, 0))
-    rail_z = pz + power.PAD_H - 5 - 61
-    items += [(wall, "#bbbbbb"),
-              (S("power_mount_flat").translate(V(px, py + power.B + 4, rail_z)), "#c9a66b"),
+    # POWER sobre su base "Raíz", en el piso junto al depósito
+    px, py, pz = L / 2 + 150, -40.0, power.STAND_H
+    items += [(S("power_stand").translate(V(px, py, 0)), "#7fb685"),
               (S("power_body").translate(V(px, py, pz)), "#5b8c85"),
-              (S("power_cap").translate(V(px, py, pz + power.H)), "#7fb685")]
+              (S("power_cap").translate(V(px, py, pz + power.H)), "#a7c4a0")]
     notes = [(0, 0, H + 270, "Torre PVC 6\""),
              (hx + 40, hy, H + 60, "Portasondas\n(pH, TDS, T°)"),
              (fx, yw - 60, fz - 40, "Flotador de nivel\n(en la pared)"),
              (175, -W / 2 - 120, BODY_H + 40, "AQUA"),
              (-160, -W / 2 - 170, z_ctrl + 90, "CTRL-01\n(principal)"),
-             (px, py - 60, pz + power.H + 60, "POWER\n(en muro)"),
+             (px, py - 60, pz + power.H + 60, "POWER\nsobre base Raíz"),
              (0, -W / 2 - 10, BODY_H + 20, "pinza")]
     render.render(items, out_png, elev=20, azim=-62, size=(12, 9),
                   title="HydroMate: depósito con todos los módulos", notes=notes)

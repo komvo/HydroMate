@@ -9,7 +9,7 @@ documental: `HydroMate_Dossier_Integral_Diseno_3D_28-10-2026.docx`.
 | Módulo | Piezas (`cad/out/stl`) | Función |
 |---|---|---|
 | CTRL-01 principal | `hub_body`, `hub_lid`, `hub_gasket`, `hub_usb_plug`, `hub_mount_*` | ESP32, ADS1115, XL4015, 3× D4184, distribución y todos los puertos; caja sellada |
-| POWER-01 fuente | `power_body`, `power_cap`, `power_mount_flat` | Torre vertical ventilada para la fuente 24 V 197×130×40; CA y 24 V salen por el piso |
+| POWER-01 fuente | `power_body`, `power_cap`, `power_stand` | Torre vertical ventilada para la fuente 24 V 197×130×40, con entradas de aire en racimo de burbujas; se monta sobre la base "Raíz" en el piso junto al depósito |
 | AQUA-01 agua | `aqua_holder`, `aqua_grommet_*`, `aqua_pod_*`, `aqua_ph_split_grommet`, `aqua_cable_sleeve`, `aqua_mount_flat` | Portasondas pH/TDS/temperatura sobre la tapa + cápsula con PH-4502C, placa TDS y adaptador DS18B20 |
 | LEVEL-01 nivel | — (sin pieza impresa) | Flotador horizontal montado directo en la pared frontal con su empaque y tuerca (barreno con la herramienta que trae), a ~7.5 cm del fondo y bajo CTRL-01; el cable va directo a la entrada NIV |
 | LIGHT-01 luces | `light_pod_*` | Cápsula pequeña para la interfaz del botón de la lámpara (PCB por medir) |
@@ -59,12 +59,19 @@ sólido es inválido.
   AQUA y CTRL-01 con placa plana (VHB o tornillo + arandela ancha) en la
   pared frontal, sin tapar las pinzas: AQUA a la derecha, 20 mm bajo el borde;
   CTRL-01 a la izquierda, con su parte superior ≥75 mm bajo el borde para
-  dejar libre la palanca. **POWER-01 va fuera de la caja** (muro o soporte,
-  ≥10 cm sobre el piso): en 330 mm de pared no le queda espacio para los
-  cables bajo las pinzas, y lo que lleva corriente de pared no debe quedar a ras
-  del suelo si el depósito fuga. Al abrir la tapa, los cables de sonda
+  dejar libre la palanca. **POWER-01 va fuera de la caja, sobre la base
+  "Raíz"** en el piso junto al depósito: separa la corriente de pared del agua,
+  no carga las paredes del depósito y no depende de un muro. Al abrir la tapa, los cables de sonda
   (largos) dan la holgura. Se supone la torre
   centrada; si no lo está, conservar las mismas holguras.
+- **Base "Raíz" (`power_stand`, 200×176×182 mm)**: diseño biomimético de las
+  raíces tabulares de los árboles de selva, que sostienen troncos altos con poco
+  material. Tronco hueco con cintura (los cables bajan por dentro como savia),
+  siete raíces cóncavas que se abren hasta el pie, plataforma a 11 cm con borde
+  que centra la torre y huecos para sus PG9, y una espina trasera con el mismo
+  riel cola de milano y burbujas Frutiger Aero. Los cables salen por un arco al
+  pie, en el lado sin raíz. Inclinación antes de volcar con la torre montada:
+  ~20°. Se imprime sin soportes; ~500 g de PETG si fuera sólida.
 - **Montaje universal**: todos los módulos llevan atrás una ranura hembra
   cola de milano (14→20 mm, 5 mm) abierta hacia abajo; se cuelgan deslizando
   sobre una placa con rieles macho. Se usan placas planas; el gancho
