@@ -3,6 +3,8 @@
 Cada cápsula cuelga de una placa de montaje por el riel trasero; los puertos
 quedan al frente y abajo para formar bucles de goteo en los cables.
 """
+import math
+
 import cadquery as cq
 
 from . import common as C
@@ -27,7 +29,8 @@ class Pod:
         # superelipse de menor área que contiene el rectángulo de contenido
         ai, bi = min((C.fit_se(Lc, Wc, k=1.03 + 0.01 * i) for i in range(40)),
                      key=lambda ab: ab[0] * ab[1])
-        self.a, self.b = ai + P.WALL, bi + P.WALL
+        # medio milímetro hacia arriba: evita aristas degeneradas en cortes coincidentes
+        self.a, self.b = (math.ceil((v + P.WALL) * 2) / 2 for v in (ai, bi))
         self.h = P.FLOOR + h_in
         yc = ((-bi + 14) + (bi - 5.5)) / 2    # entre zona de tuercas y almohadilla
         x = -sum(widths) / 2 - 2 * (len(widths) - 1)
@@ -66,12 +69,13 @@ class Pod:
         return E.gasket(self.a, self.b)
 
 
-# Entradas desde las sondas: pH pasa con su BNC por pasacables TPU partido
-# (Ø16.5); TDS y temperatura por PG9; salida única de 7–8 hilos al principal.
-AQUA = Pod("aqua",
-           [("ph4502c", 0, 90), ("tds", 0, 90), ("ds_adapt", 0, 0)],
-           [("pH", 16.5), ("TDS", P.PORT_D), ("T", P.PORT_D), ("HUB", P.PORT_AC_D)],
-           h_in=30.0, title="AQUA")
+# Un módulo por sensor (venta modular). Cada cápsula recibe su sonda y saca un
+# cable fijo sellado por PG9 que termina en el macho Superseal hacia la estación.
+# El pH entra con su BNC por pasacables TPU partido (Ø16.5).
+PH = Pod("ph", [("ph4502c", 0, 90)], [("SONDA", 16.5), ("CABLE", P.PORT_D)],
+         h_in=30.0, title="pH")
+TDS = Pod("tds", [("tds", 0, 90)], [("SONDA", P.PORT_D), ("CABLE", P.PORT_D)],
+          h_in=26.0, title="TDS")
 
 LIGHT = Pod("light", [("light_if", 0, 0)],
             [("HUB", P.PORT_D), ("LED", P.PORT_D)], h_in=28.0, title="LUZ")

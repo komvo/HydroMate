@@ -1,7 +1,7 @@
 """Genera STEP/STL, vistas previas y reporte del ecosistema 3D HydroMate.
 
 Uso (desde cad/):  .venv/Scripts/python build.py [filtro ...] [--no-render]
-Ejemplo:           .venv/Scripts/python build.py aqua coupon
+Ejemplo:           .venv/Scripts/python build.py station coupon
 """
 import sys
 import time
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import cadquery as cq
 
-from hydromate_cad import layouts, lid_layout, scene, params as P, parts, pods, render, station
+from hydromate_cad import common as C, layouts, lid_layout, scene, params as P, parts, pods, render, station
 
 OUT = Path(__file__).parent / "out"
 PETG, TPU = "PETG", "TPU 95A"
@@ -36,21 +36,33 @@ PARTS = {
     "station_screw_cap": (station.screw_cap, TPU, "imprimir 5"),
     "station_light_pipe": (station.light_pipe, "PETG transparente", "de pie"),
     "station_mount": (_plate_station, PETG, "cara trasera sobre la cama"),
-    "aqua_holder": (parts.probe_holder, PETG, "placa sobre la cama, fundas hacia arriba (girar 180°)"),
-    "aqua_grommet_ph": (lambda: parts.probe_grommet("ph"), TPU, "brida arriba"),
-    "aqua_grommet_tds": (lambda: parts.probe_grommet("tds"), TPU, "brida arriba"),
-    "aqua_grommet_temp": (lambda: parts.probe_grommet("temp"), TPU, "brida arriba"),
-    "aqua_pod_body": (pods.AQUA.body, PETG, "piso sobre la cama"),
-    "aqua_pod_lid": (pods.AQUA.lid, PETG, "boca abajo, sin soportes"),
-    "aqua_pod_gasket": (pods.AQUA.gasket, TPU, "plana"),
-    "aqua_ph_split_grommet": (pods.split_grommet, TPU, "brida sobre la cama"),
-    "aqua_mount_flat": (lambda: _plate_pod(pods.AQUA, False), PETG, "cara trasera sobre la cama"),
-    "aqua_cable_sleeve": (parts.cable_sleeve, TPU, "de pie"),
+    "station_clamp_floor": (station.clamp_floor, PETG, "plana"),
+    "station_clamp_side": (station.clamp_side, PETG, "plana"),
+    "dock_sleeve_2": (lambda: C.dock_sleeve(2, P.WALL), TPU, "labio sobre la cama"),
+    "dock_sleeve_3": (lambda: C.dock_sleeve(3, P.WALL), TPU, "labio sobre la cama"),
+    "dock_sleeve_4": (lambda: C.dock_sleeve(4, P.WALL), TPU, "labio sobre la cama"),
+    "ph_pod_body": (pods.PH.body, PETG, "piso sobre la cama"),
+    "ph_pod_lid": (pods.PH.lid, PETG, "boca abajo, sin soportes"),
+    "ph_pod_gasket": (pods.PH.gasket, TPU, "plana"),
+    "ph_split_grommet": (pods.split_grommet, TPU, "brida sobre la cama"),
+    "ph_mount": (lambda: _plate_pod(pods.PH, False), PETG, "cara trasera sobre la cama"),
+    "tds_pod_body": (pods.TDS.body, PETG, "piso sobre la cama"),
+    "tds_pod_lid": (pods.TDS.lid, PETG, "boca abajo, sin soportes"),
+    "tds_pod_gasket": (pods.TDS.gasket, TPU, "plana"),
+    "tds_mount": (lambda: _plate_pod(pods.TDS, False), PETG, "cara trasera sobre la cama"),
+    "collar_ph": (lambda: parts.probe_collar("ph"), PETG, "placa sobre la cama (girar 180°)"),
+    "collar_tds": (lambda: parts.probe_collar("tds"), PETG, "placa sobre la cama (girar 180°)"),
+    "collar_temp": (lambda: parts.probe_collar("temp"), PETG, "placa sobre la cama (girar 180°)"),
+    "grommet_ph": (lambda: parts.probe_grommet("ph"), TPU, "brida arriba"),
+    "grommet_tds": (lambda: parts.probe_grommet("tds"), TPU, "brida arriba"),
+    "grommet_temp": (lambda: parts.probe_grommet("temp"), TPU, "brida arriba"),
+    "cable_sleeve": (parts.cable_sleeve, TPU, "de pie"),
     "light_pod_body": (pods.LIGHT.body, PETG, "piso sobre la cama"),
     "light_pod_lid": (pods.LIGHT.lid, PETG, "boca abajo, sin soportes"),
     "light_pod_gasket": (pods.LIGHT.gasket, TPU, "plana"),
     "coupon_fit": (parts.coupon_fit, PETG, "plana; imprimir PRIMERO"),
     "coupon_rail": (parts.coupon_rail, PETG, "plana; imprimir PRIMERO"),
+    "coupon_dock": (parts.coupon_dock, PETG, "zócalo sobre la cama; probar tomas PRIMERO"),
 }
 
 
@@ -67,12 +79,13 @@ def assemblies(S):
             (S["station_mount"].translate(T(0, station.D / 2 + 6, z)), "#c9a66b"),
             (S["station_body"], "#e9e4d4"),
             (S["station_cover"], "#7fb685")]
-    if {"aqua_pod_body", "aqua_pod_lid", "aqua_mount_flat"} <= S.keys():
-        a = pods.AQUA
-        out["asm_aqua_pod"] = [
-            (S["aqua_mount_flat"].translate(T(0, a.b + 4, 0)), "#c9a66b"),
-            (S["aqua_pod_body"], "#e9e4d4"),
-            (S["aqua_pod_lid"].translate(T(0, 0, a.h)), "#7fb685")]
+    if {"ph_pod_body", "ph_pod_lid", "tds_pod_body", "tds_pod_lid"} <= S.keys():
+        a, b = pods.PH, pods.TDS
+        dx = a.a + b.a + 15
+        out["asm_sensor_pods"] = [
+            (S["ph_pod_body"], "#e9e4d4"), (S["ph_pod_lid"].translate(T(0, 0, a.h)), "#7fb685"),
+            (S["tds_pod_body"].translate(T(dx, 0, 0)), "#e9e4d4"),
+            (S["tds_pod_lid"].translate(T(dx, 0, b.h)), "#7fb685")]
     return out
 
 

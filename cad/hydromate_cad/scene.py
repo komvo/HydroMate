@@ -52,26 +52,23 @@ def full(step_dir, out_png):
     body, lid, tower, clips = depot()
     S = lambda n: _load(step_dir, n)
     items = [(body, "#cfe0e8", 0.25), (lid, "#9fb8c4", 0.55), (tower, "#4a86b0"), (clips, "#c0392b")]
-    # portasondas y sondas
-    hx, hy = lid_layout.HOLES["Portasondas AQUA"][:2]
-    items.append((S("aqua_holder").translate(V(hx, hy, H)), "#7fb685"))
-    for key, ang in parts.PROBE_ORDER:
-        import math
-        px = hx + parts.PROBE_R * math.cos(math.radians(ang))
-        py = hy + parts.PROBE_R * math.sin(math.radians(ang))
-        d = P.PROBE_D[key][0]
-        items.append((cq.Solid.makeCylinder(d / 2, 220, V(px, py, 110)), "#444"))
+    # un collar por sonda en la tapa
+    for key, name in (("ph", "pH"), ("tds", "TDS"), ("temp", "T agua")):
+        cx, cy = lid_layout.HOLES[name][:2]
+        items.append((S(f"collar_{key}").translate(V(cx, cy, H)), "#7fb685"))
+        items.append((cq.Solid.makeCylinder(P.PROBE_D[key][0] / 2, 220, V(cx, cy, 110)), "#444"))
+    hx, hy = lid_layout.HOLES["TDS"][:2]
     # flotador horizontal montado en la pared frontal (cuerpo afuera, brazo adentro)
     fx, fz, yw = P.HFLOAT_X, P.LEVEL_FROM_FLOOR, -W / 2
     items += [(cq.Solid.makeCylinder(9, 18, V(fx, yw - 14, fz), V(0, 1, 0)), "#f1c40f"),
               (cq.Solid.makeCylinder(4, 45, V(fx, yw + 4, fz), V(0, 1, 0)), "#f1c40f"),
               (cq.Solid.makeCylinder(13, 22, V(fx - 11, yw + 55, fz), V(1, 0, 0)), "#f1c40f")]
-    # AQUA en la pared frontal derecha
-    a = pods.AQUA
-    z_aqua = BODY_H - 20 - (a.h + 16)
-    m, p = _on_front_wall(S("aqua_pod_body"), S("aqua_mount_flat"), a.b, 175, z_aqua)
-    lid_a = S("aqua_pod_lid").translate(V(175, -W / 2 - parts.PLATE_T - (a.b + 4), z_aqua + a.h))
-    items += [(p, "#c9a66b"), (m, "#e9e4d4"), (lid_a, "#7fb685")]
+    # módulos pH y TDS en la pared frontal derecha
+    for pod, x in ((pods.PH, 125.0), (pods.TDS, 215.0)):
+        z = BODY_H - 20 - (pod.h + 16)
+        m, p = _on_front_wall(S(f"{pod.name}_pod_body"), S(f"{pod.name}_mount"), pod.b, x, z)
+        lid_p = S(f"{pod.name}_pod_lid").translate(V(x, -W / 2 - parts.PLATE_T - (pod.b + 4), z + pod.h))
+        items += [(p, "#c9a66b"), (m, "#e9e4d4"), (lid_p, "#7fb685")]
     # estación Hoja (fuente + electrónica) en la pared frontal izquierda
     z_st = BODY_H - 15 - station.H
     x_st = -165.0
@@ -81,9 +78,9 @@ def full(step_dir, out_png):
               (S("station_body").translate(V(x_st, y_st, z_st)), "#e9e4d4"),
               (S("station_cover").translate(V(x_st, y_st, z_st)), "#7fb685")]
     notes = [(0, 0, H + 270, "Torre PVC 6\""),
-             (hx + 40, hy, H + 60, "Portasondas\n(pH, TDS, T°)"),
+             (hx + 40, hy, H + 60, "Un collar por sonda\n(pH, TDS, T agua)"),
              (fx, yw - 60, fz - 40, "Flotador de nivel\n(en la pared)"),
-             (175, -W / 2 - 120, BODY_H + 40, "AQUA"),
+             (170, -W / 2 - 120, BODY_H + 40, "Módulos pH y TDS"),
              (x_st, y_st - 80, z_st + station.H + 10, "Estación Hoja\n(fuente + control)"),
              (0, -W / 2 - 10, BODY_H + 20, "pinza")]
     render.render(items, out_png, elev=20, azim=-62, size=(12, 9),

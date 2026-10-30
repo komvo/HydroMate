@@ -5,7 +5,8 @@ Dos cámaras separadas por un tabique:
   (entra aire por el piso, sale por los costados arriba). Única conexión
   externa de potencia: el cable de CA por el piso.
 - adelante: electrónica sellada con junta TPU. Los 24 V pasan por el tabique,
-  sin cable visible. Sensores salen por el piso; potencia por el costado.
+  sin cable visible. Tomas Superseal integradas: sensores en el piso,
+  potencia en el costado; cada módulo se conecta con su cable fijo.
 La tapa es una hoja con la punta hacia arriba: sus pendientes ≥46° permiten
 imprimir el cuerpo de pie sin soportes. Tornillos ocultos bajo tapones TPU.
 Origen: centro del piso. Frente = -Y, pared del depósito = +Y.
@@ -19,8 +20,10 @@ from . import params as P
 PSU_L, PSU_W, PSU_T = P.size("psu")       # 197 alto, 130 ancho, 40 espesor
 T = P.WALL
 WO, R_PLAN = PSU_W + 16, 14.0              # ancho exterior y radio vertical
-TERM = 30.0                                 # bornes de la fuente (abajo)
-H = T + TERM + PSU_L + 5                    # 235
+TERM = 22.0                                 # sobre el piso interior; + zócalo = 44 para bornes
+H = T + TERM + PSU_L + 2                    # cubierta: de z=0 (cubierta inferior) a la tapa
+PLINTH = 24.0                               # zócalo con pozos para las tomas del piso
+FLOOR_OUT = 22.0                            # la toma del piso baja 22 mm dentro de su pozo
 PSU_D = PSU_T + 4                           # cámara de la fuente
 ELEC_D = 32.0                               # cámara electrónica
 D = T + PSU_D + T + ELEC_D + T              # 85
@@ -35,10 +38,15 @@ OPEN_W, OPEN_Z0, OPEN_Z1 = 120.0, 14.0, 110.0
 ARCH = ((22, 60), (22, 52), (16, 46))       # (dx, ángulo) de cada tramo de la punta
 COVER_OFF, SCREW_OFF = 13.0, 6.5
 SLOT_XS = (-40.0, 40.0)
-FRONT_PORTS = [("AQUA", P.PORT_D), ("NIV", P.PORT_D), ("LUX", P.PORT_D),
-               ("TEX", P.PORT_D), ("AUX", P.PORT_D)]
-SIDE_PORTS = [("BOMBA", P.PORT_D), ("LUZ", P.PORT_D), ("DOSIS", P.PORT_D)]
-SIDE_ZS = (30.0, 56.0, 82.0)
+# Tomas Superseal hembra integradas: (etiqueta, vías). Cada módulo trae su cable
+# fijo con el macho. Sensores por el piso; potencia por el costado derecho.
+SENSOR_DOCKS = [("pH", 3), ("TDS", 3), ("T AG", 3), ("NIV", 2), ("LUX", 4), ("T EX", 3)]
+SIDE_DOCKS = [("BOMBA", 2), ("LUZ", 3), ("DOSIS", 4)]
+DOCK_PITCH = 20.0
+HOOD = 16.0                                 # protector: cubre 16 de los 20 mm de la toma
+SIDE_ZS = (34.0, 56.0, 78.0)
+PLUG_IN = P.SS_FEMALE[3][2] - FLOOR_OUT     # parte de la toma del piso dentro de la caja
+SIDE_IN = P.SS_FEMALE[3][2] - P.SS_OUT
 DC_PASS = (-30.0, 22.0)                     # paso de 24 V por el tabique (x, z)
 MAINS_XY = (-40.0, None)                    # PG9 de CA en el piso de la fuente
 LIGHT_Z = 168.0                              # conducto de luz del LED de estado
@@ -81,11 +89,11 @@ def _rounded_box(w, d, h, r, z0=0.0, y0=0.0):
 
 
 def body():
-    out = _rounded_box(WO, D, H, R_PLAN)
+    out = _rounded_box(WO, D, H + PLINTH, R_PLAN, -PLINTH)
     out = C.safe_fillet(out, ">Z", 10.0)
     out = out.edges("<Z").chamfer(1.0)
-    # cámaras
-    out = out.cut(_rounded_box(2 * X_IN, PSU_D, H - 2 * T, R_PLAN - T, T, Y_PSU))
+    # cámaras: la de la fuente baja hasta el zócalo; la electrónica tiene cubierta en z=0
+    out = out.cut(_rounded_box(2 * X_IN, PSU_D, H + PLINTH - 2 * T, R_PLAN - T, -PLINTH + T, Y_PSU))
     out = out.cut(_rounded_box(2 * X_IN, ELEC_D, H - 2 * T, R_PLAN - T, T, Y_ELEC))
     # abertura de hoja, ranura de junta y tornillos ocultos (fuera de la junta)
     out = out.cut(_to_front(_leaf(0, -T - 1, T + 2)))
@@ -97,24 +105,48 @@ def body():
         out = out.union(_to_front(boss))
         hole = cq.Workplane("XY").workplane(offset=-T - 6).center(u, v).circle(P.INSERT_D / 2).extrude(T + 6.1)
         out = out.cut(_to_front(hole))
-    # fuente: apoyos bajo las esquinas y paso de 24 V por el tabique
+    # fuente: apoyos desde el piso del zócalo y paso de 24 V por el tabique
+    z_floor = -PLINTH + T
     for sx in (-1, 1):
-        out = out.union(cq.Workplane("XY").box(14, PSU_D, TERM, centered=(True, True, False))
-                        .translate((sx * (PSU_W / 2 - 7), Y_PSU, T - 0.01)))
+        out = out.union(cq.Workplane("XY").box(14, PSU_D, T + TERM - z_floor, centered=(True, True, False))
+                        .translate((sx * (PSU_W / 2 - 7), Y_PSU, z_floor - 0.01)))
     out = out.cut(cq.Workplane("XZ").center(*DC_PASS).circle(8).extrude(-Y_DIV - 4, both=True)
                   .intersect(cq.Workplane("XY").box(40, T + 2, 40).translate((DC_PASS[0], Y_DIV + T / 2, DC_PASS[1]))))
-    # puertos: sensores por el piso (abajo), potencia por el costado derecho
-    for (_, d), x in zip(FRONT_PORTS, _front_xs()):
-        boss, hole = C.port_boss("z", (x, Y_ELEC, 0), d, T + 4, P.PORT_BOSS_D)
-        out = out.union(boss).cut(hole)
-    for (_, d), z in zip(SIDE_PORTS, SIDE_ZS):
-        boss, hole = C.port_boss("x", (WO / 2 + 1.5, Y_ELEC, z), d, T + 3.5, P.PORT_BOSS_D)
-        out = out.union(boss).cut(hole)
-    boss, hole = C.port_boss("z", (MAINS_XY[0], Y_PSU, 0), P.PORT_D, T + 4, P.PORT_BOSS_D)
+    # tomas del piso: pozos abiertos abajo; la toma queda 2 mm adentro del fondo
+    for (_, n), x in zip(SENSOR_DOCKS, _dock_xs()):
+        mt, mw, _ = P.SS_MALE[n]
+        well = C._rrect(mt + 1.4, mw + 1.4, PLINTH + 1, 2.0, -PLINTH - 1).translate((x, Y_ELEC, 0))
+        _, pocket = C.dock(n, T)
+        out = out.cut(well).cut(_floor(pocket, x))
+    # tomas del costado: sobresalen 20 mm con visera a 45° encima
+    for (_, n), z in zip(SIDE_DOCKS, SIDE_ZS):
+        _, pocket = C.dock(n, T)
+        out = out.cut(_side(pocket, z))
+        ft, fw, _ = P.SS_MALE[n]
+        visor = (cq.Workplane("XZ").polyline([(0, 0), (20, 0), (0, 20)]).close()
+                 .extrude(fw / 2 + 3, both=True)
+                 .translate((WO / 2 - 0.01, Y_ELEC, z + ft / 2 + 1.5)))
+        out = out.union(visor)
+    # postes para los peines que sujetan las tomas
+    for sx in (-1, 1):
+        x = sx * (_dock_xs()[-1] + DOCK_PITCH / 2 + 6)
+        out = out.union(cq.Workplane("XY").box(9, 9, PLUG_IN - T, centered=(True, True, False))
+                        .translate((x, Y_ELEC, T - 0.01)))
+        out = out.cut(cq.Workplane("XY").workplane(offset=PLUG_IN - P.INSERT_DEPTH + 0.5)
+                      .center(x, Y_ELEC).circle(P.INSERT_D / 2).extrude(10))
+    for sz in (-1, 1):
+        z = (SIDE_ZS[0] + SIDE_ZS[-1]) / 2 + sz * ((SIDE_ZS[-1] - SIDE_ZS[0]) / 2 + 17)
+        xw = WO / 2 - T
+        out = out.union(cq.Workplane("XY").box(SIDE_IN - T, 9, 9, centered=(False, True, True))
+                        .translate((xw - (SIDE_IN - T) + 0.01, Y_ELEC, z)))
+        out = out.cut(cq.Workplane("YZ").workplane(offset=xw - (SIDE_IN - T) - 1).center(Y_ELEC, z)
+                      .circle(P.INSERT_D / 2).extrude(P.INSERT_DEPTH + 1))
+    # CA por el fondo de la cámara de la fuente
+    boss, hole = C.port_boss("z", (MAINS_XY[0], Y_PSU, -PLINTH), P.PORT_D, T + 4, P.PORT_BOSS_D)
     out = out.union(boss).cut(hole)
-    # ventilación de la fuente: burbujas en el piso (entrada) y costados arriba (salida)
+    # ventilación de la fuente: burbujas en el fondo (entrada) y costados arriba (salida)
     for x, y, d in C.bubbles(5, (-5, 58), (Y_PSU - 16, Y_PSU + 16), (4.0, 5.0), n=18, gap=2.0):
-        out = out.cut(cq.Workplane("XY").center(x, y).circle(d / 2).extrude(T + 2).translate((0, 0, -1)))
+        out = out.cut(cq.Workplane("XY").workplane(offset=-PLINTH - 1).center(x, y).circle(d / 2).extrude(T + 2))
     for y, z, d in C.bubbles(9, (Y_PSU - 15, Y_PSU + 15), (H - 70, H - 18), (5.0, 8.0), n=12):
         out = out.cut(cq.Workplane("YZ").center(y, z).circle(d / 2).extrude(WO / 2 + 2, both=True))
     # soportes de tarjetas sobre el tabique (de pie, mirando al frente)
@@ -123,21 +155,58 @@ def body():
         frame = frame.rotate((0, 0, 0), (1, 0, 0), 90).translate((x, Y_DIV + 0.01, z))
         out = out.union(frame)
     # ranuras de riel en la espalda
-    out, _ = E.rear_slots(out, D / 2, SLOT_XS, 0, H - 20, 110, wall_in=T, proud=6.0)
+    out, _ = E.rear_slots(out, D / 2, SLOT_XS, -PLINTH, H + PLINTH - 20, 110, wall_in=T, proud=6.0)
     return out
 
 
-def _front_xs():
-    n = len(FRONT_PORTS)
-    return [(i - (n - 1) / 2) * P.PORT_PITCH for i in range(n)]
+def _dock_xs():
+    n = len(SENSOR_DOCKS)
+    return [(i - (n - 1) / 2) * DOCK_PITCH for i in range(n)]
+
+
+def _floor(wp, x):
+    """Marco local de toma → cubierta de la cámara electrónica (z=0, hacia abajo)."""
+    return wp.rotate((0, 0, 0), (1, 0, 0), 180).translate((x, Y_ELEC, 0))
+
+
+def _side(wp, z):
+    """Marco local de toma → costado derecho de la cámara electrónica."""
+    return wp.rotate((0, 0, 0), (0, 1, 0), 90).translate((WO / 2, Y_ELEC, z))
+
+
+def _comb(positions, span_w):
+    """Peine que presiona la parte trasera de una fila de tomas.
+
+    Deja libre el centro de cada toma (por ahí salen los cables con sus sellos)
+    y apoya en los bordes. Marco local: fila a lo largo de X, apoyo en z=0.
+    """
+    ext = (positions[-1] - positions[0]) / 2 + DOCK_PITCH / 2 + 10.5
+    comb = cq.Workplane("XY").box(2 * ext, span_w, 4, centered=(True, True, False))
+    comb = C.safe_fillet(comb, "|Z", 3.0)
+    for x in positions:
+        comb = comb.cut(cq.Workplane("XY").box(5.0, span_w + 2, 10).translate((x, 0, 0)))
+    for sx in (-1, 1):
+        comb = comb.cut(cq.Workplane("XY").center(sx * (ext - 4.5), 0).circle(P.M3_CLEAR / 2).extrude(10))
+    return comb
+
+
+def clamp_floor():
+    """Peine de las tomas del piso (se atornilla con 2 M3 a los postes)."""
+    return _comb(_dock_xs(), 16.0)
+
+
+def clamp_side():
+    """Peine de las tomas del costado."""
+    zs = [z - (SIDE_ZS[0] + SIDE_ZS[-1]) / 2 for z in SIDE_ZS]
+    return _comb(zs, 16.0)
 
 
 def _layout():
     """(clave, (x, z) del centro, rotación) sobre el tabique; todo dentro de la hoja."""
-    lay = [("bus", (0.0, 40.0), 0), ("xl4015", (0.0, 92.0), 90),
-           ("ads1115", (-40.0, 60.0), 0), ("esp32", (0.0, 145.0), 0)]
-    for z in (30.0, 52.0, 74.0):
-        lay.append(("d4184", (40.0, z), 0))
+    lay = [("bus", (-2.0, 42.0), 0), ("xl4015", (-2.0, 95.0), 90),
+           ("ads1115", (-42.0, 66.0), 0), ("esp32", (0.0, 145.0), 0)]
+    for z in (34.0, 56.0, 78.0):
+        lay.append(("d4184", (33.0, z), 0))
     return lay
 
 
@@ -162,9 +231,9 @@ def cover():
     out = out.union(cq.Workplane("XY").center(0, LIGHT_Z).circle(4.5).extrude(top))
     out = out.cut(cq.Workplane("XY").center(0, LIGHT_Z).circle(2.6).extrude(top + 1))
     # grabados: puertos de abajo, potencia al costado, nervadura de hoja central
-    for (name, _), x in zip(FRONT_PORTS, _front_xs()):
-        out = out.cut(C.engrave(name, top, x, OPEN_Z0 + 6, size=4.2))
-    for (name, _), z in zip(SIDE_PORTS, SIDE_ZS):
+    for (name, _), x in zip(SENSOR_DOCKS, _dock_xs()):
+        out = out.cut(C.engrave(name, top, x, OPEN_Z0 + 6, size=3.6))
+    for (name, _), z in zip(SIDE_DOCKS, SIDE_ZS):
         out = out.cut(C.engrave(name, top, OPEN_W / 2 - 6, z, size=3.8, angle=90))
     veins = C.leaf_veins(top, center=(0, 0), length=110, scale=1.0)
     out = out.cut(veins.rotate((0, 0, 0), (0, 0, 1), 90).translate((0, 102, 0)))

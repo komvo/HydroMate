@@ -356,7 +356,9 @@ Propuesta pendiente de validación física.
   cámaras, 24 V internos), colgada del depósito; un solo cable externo de potencia.
 - Puertos con prensaestopas PG9 (comprados) + pigtail al conector automotriz de 14 vías;
   pH por pasacables TPU partido por su BNC.
-- Montaje universal por riel cola de milano; AQUA propone un cable de 7–8 hilos a la
-  estación (reversible en `FRONT_PORTS` de `station.py`).
+- Montaje universal por riel cola de milano. ~~AQUA: una cápsula con las tres placas y un
+  cable de 7–8 hilos~~ reemplazado el 30/10 por el modelo de venta modular: un módulo
+  independiente por sensor con cable fijo y conector macho Superseal 1.5; la estación
+  tiene tomas hembra integradas (selladas con funda TPU) y un collar por sonda en la tapa.
 - Dosificación: frascos comprados + bastidor impreso; se recomienda peristáltica sobre
   gravedad/pinch. No decidido.

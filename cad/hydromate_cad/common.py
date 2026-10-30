@@ -76,6 +76,41 @@ def port_boss(axis, pos, hole_d, length, boss_d=P.PORT_BOSS_D):
     return boss, hole
 
 
+def _rrect(w, d, h, r, z0=0.0):
+    r = min(r, w / 2 - 0.01, d / 2 - 0.01)
+    return (cq.Workplane("XY").workplane(offset=z0).sketch().rect(w, d)
+            .vertices().fillet(r).finalize().extrude(h))
+
+
+def dock(n, wall_t, out=None, hood=None):
+    """Toma Superseal integrada en una pared (marco local).
+
+    Marco local: z=0 cara exterior de la pared, +z hacia afuera, pared en
+    -wall_t..0; x = espesor de la carcasa, y = ancho. Devuelve (sumar, restar):
+    el protector que guía al macho y el hueco para la funda TPU.
+    """
+    out = P.SS_OUT if out is None else out
+    ft, fw, _ = P.SS_FEMALE[n]
+    mt, mw, _ = P.SS_MALE[n]
+    s = P.SLEEVE_T
+    pocket = cq.Workplane("XY").box(ft + 2 * s, fw + 2 * s, wall_t + 2,
+                                    centered=(True, True, False)).translate((0, 0, -wall_t - 1))
+    gi_t, gi_w, g = mt + 1.2, mw + 1.2, 1.6
+    hl = out + 2 if hood is None else hood
+    hood = _rrect(gi_t + 2 * g, gi_w + 2 * g, hl, 3.0).cut(
+        _rrect(gi_t, gi_w, hl + 2, 2.0, -1))
+    return hood, pocket
+
+
+def dock_sleeve(n, wall_t):
+    """Funda TPU: entra a presión en el hueco y abraza la toma (sella y sujeta)."""
+    ft, fw, _ = P.SS_FEMALE[n]
+    s = P.SLEEVE_T
+    body = _rrect(ft + 2 * s + 0.2, fw + 2 * s + 0.2, wall_t + 3, 0.8)
+    lip = _rrect(ft + 2 * s + 3, fw + 2 * s + 3, 1.0, 1.5)
+    return body.union(lip).cut(_rrect(ft - 0.2, fw - 0.2, wall_t + 6, 0.5, -1))
+
+
 def fit_se(Lc, Wc, k=1.1, n=P.N_SHAPE):
     """Semiejes interiores mínimos para que un rectángulo Lc x Wc quepa."""
     return Lc / 2 * k, (Wc / 2) / (1 - (1 / k) ** n) ** (1 / n)

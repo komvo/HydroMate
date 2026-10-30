@@ -14,7 +14,9 @@ from . import params as P  # noqa: E402
 
 L, W, _ = P.DEPOT[0]
 HOLES = {   # nombre: (x, y, agujero, diámetro de la pieza que apoya)
-    "Portasondas AQUA": (175.0, -95.0, P.LID_HOLE_D[0], parts.PAD_D),
+    "pH": (120.0, -110.0, parts.COLLAR_HOLE, parts.COLLAR_D),
+    "TDS": (175.0, -110.0, parts.COLLAR_HOLE, parts.COLLAR_D),
+    "T agua": (230.0, -110.0, parts.COLLAR_HOLE, parts.COLLAR_D),
 }
 
 
@@ -49,8 +51,9 @@ def draw(path):
         ax.add_patch(Rectangle((x - w / 2, y - h / 2), w, h, fc="#f5b7b1", ec="#c0392b", hatch="//"))
     ax.text(0, -W / 2 - 24, "pinza", ha="center", fontsize=7, color="#c0392b")
     # módulos en paredes exteriores (proyección), fuera de las pinzas
-    # AQUA y la estación Hoja, ambas arriba y fuera de la pinza central
-    wall = [("AQUA · 20 mm bajo borde", 175.0, -W / 2 - 14, 2 * pods.AQUA.a, 22, "#e9e4d4"),
+    # módulos pH/TDS y estación Hoja, arriba y fuera de la pinza central
+    wall = [("pH", 125.0, -W / 2 - 14, 2 * pods.PH.a, 22, "#e9e4d4"),
+            ("TDS", 215.0, -W / 2 - 14, 2 * pods.TDS.a, 22, "#e9e4d4"),
             ("Estación Hoja · 15 mm bajo borde", -165.0, -W / 2 - 14, station.WO, 22, "#e9e4d4")]
     for name, x, y, w, h, c in wall:
         ax.add_patch(Rectangle((x - w / 2, y - h / 2), w, h, fc=c, ec="#333"))

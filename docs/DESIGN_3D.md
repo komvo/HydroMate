@@ -9,13 +9,15 @@ documental: `HydroMate_Dossier_Integral_Diseno_3D_28-10-2026.docx`.
 | Módulo | Piezas (`cad/out/stl`) | Función |
 |---|---|---|
 | STATION-01 "Hoja" | `station_body`, `station_cover`, `station_gasket`, `station_screw_cap` (×5), `station_light_pipe`, `station_mount` | Fuente de 24 V y electrónica (ESP32, ADS1115, XL4015, 3× D4184, bus) en una sola estación con dos cámaras; todas las entradas y salidas |
-| AQUA-01 agua | `aqua_holder`, `aqua_grommet_*`, `aqua_pod_*`, `aqua_ph_split_grommet`, `aqua_cable_sleeve`, `aqua_mount_flat` | Portasondas pH/TDS/temperatura sobre la tapa + cápsula con PH-4502C, placa TDS y adaptador DS18B20 |
+| Módulo pH | `ph_pod_*`, `ph_mount`, `ph_split_grommet`, `collar_ph`, `grommet_ph` | Cápsula con la placa PH-4502C, collar propio para la sonda y cable fijo con conector macho a la toma "pH" |
+| Módulo TDS | `tds_pod_*`, `tds_mount`, `collar_tds`, `grommet_tds` | Cápsula con la placa TDS, collar propio y cable fijo a la toma "TDS" |
+| Módulo temperatura del agua | `collar_temp`, `grommet_temp` | Sin cápsula: la sonda DS18B20 llega con su conector a la toma "T AG" (la resistencia de 4.7 kΩ va en la estación) |
 | LEVEL-01 nivel | — (sin pieza impresa) | Flotador horizontal montado directo en la pared frontal con su empaque y tuerca (barreno con la herramienta que trae), a ~7.5 cm del fondo, junto a la estación; el cable va directo a la entrada NIV |
 | LIGHT-01 luces | `light_pod_*` | Cápsula pequeña para la interfaz del botón de la lámpara (PCB por medir) |
 | TEMP-A exterior | — (usar modelo descargado) | DS18B20 Solar Shield V2 (Thingiverse 2553127, CC BY): `Base_front/Rear`, `Cap`, `Wall_Mount` |
 | LUX | — (usar modelo descargado) | BH1750 housing (Thingiverse 5818208, CC BY): `Base` + `Dome`, domo blanco/translúcido |
 | DOSE-01 | pendiente de decisión | Ver sección Dosificación |
-| Probetas | `coupon_fit`, `coupon_rail` | Imprimir primero: riel, barreno PG9, insertos 3.9/4.0/4.2, ranura de junta |
+| Probetas | `coupon_fit`, `coupon_rail`, `coupon_dock` | Imprimir primero: riel, barreno PG9, insertos, ranura de junta y tomas Superseal de 2/3/4 vías |
 
 Todas las piezas caben en la K1C (220×220×250); la mayor es `station_body`
 (148×91×235 mm, impresa de pie). `build.py` detiene la entrega si una pieza no cabe o el
@@ -38,30 +40,39 @@ sólido es inválido.
     para el LED de estado del ESP32.
   - **Piezas**: 6 diseños frente a 9 del arreglo anterior (principal, torre,
     capuchón, base y placas).
-- **Puertos**: sensores por el piso de la estación (AQUA, NIV, LUX, TEX, AUX),
-  potencia por el costado derecho (BOMBA, LUZ, DOSIS) y corriente de pared por
-  el piso de la cámara trasera. El USB del ESP32 se usa con la tapa abierta
-  (menos aberturas que sellar). Todos con **PG9 IP68 (cable 4–8 mm, ya comprados)**,
-  barreno 15.5 mm y separación de 26 mm para girar la llave. El conector
-  automotriz de 14 vías es cable-a-cable: cada cable sale por PG9 y termina en
-  un pigtail corto con el conector; las cavidades sin usar llevan tapón ciego.
-  Excepción: la sonda de pH entra con su BNC por un pasacables TPU partido
-  (Ø16.5); alternativa: pasamuros BNC hembra-hembra. Los cables de sonda miden
-  3–4 mm, por debajo del mínimo del PG9 (4 mm): llevan `aqua_cable_sleeve`,
-  funda TPU partida que los lleva a 5.5 mm dentro del prensaestopas.
-- **AQUA** propone **un solo cable de 7–8 hilos** a la estación (5 V, 3.3 V,
-  GND, PO pH, señal TDS, TDS conmutado, DATA DS18B20) en vez de tres
-  conectores. Si se prefieren conectores separados, cambiar `FRONT_PORTS` en
-  `station.py`.
+- **Modelo modular de venta**: la versión básica es la estación con la bomba;
+  cada sensor es un módulo independiente que se compra aparte y se conecta a su
+  toma. Ningún módulo depende de otro.
+- **Conector**: kit de 352 piezas tipo **TE AMP Superseal 1.5** (IP67, paso 6 mm,
+  sellos de silicona por cable). Medidas TE: hembra 3 vías 9.3×23.1×32.2 mm,
+  4 vías 27.3 de ancho; macho 3 vías 13.8×25.8×42 mm, 4 vías 31.8 de ancho; 2 vías
+  estimado por la serie. Los clones varían décimas: `coupon_dock` prueba el ajuste.
+- **Cómo se conecta un módulo**: cada módulo trae **un cable fijo** sellado que
+  termina en el **macho**; la estación tiene las **tomas hembra integradas**
+  (contactos con corriente protegidos). Una sola unión por módulo.
+  - Toma integrada: la hembra entra a presión en una funda TPU (`dock_sleeve_*`)
+    que sella contra la pared; un peine interior por fila (`station_clamp_*`)
+    evita que se hunda al conectar.
+  - **Piso (sensores)**: 6 tomas empotradas en pozos del zócalo, fondo plano:
+    pH (3), TDS (3), T AG (3), NIV (2), LUX (4, I²C), T EX (3).
+  - **Costado (potencia)**: BOMBA (2), LUZ (3), DOSIS (4), con visera a 45°.
+  - Corriente de pared: PG9 en el fondo de la cámara trasera (único cable que no
+    es de un módulo). Tomas sin usar: tapón ciego del kit.
+  - Recomendación eléctrica: mismo orden en todas las tomas de 3 vías (GND, 5 V,
+    señal) y entradas del ESP32/ADS1115 protegidas a 5 V, para que conectar un
+    módulo en otra toma no dañe nada.
+- **pH** entra a su cápsula con el BNC por un pasacables TPU partido (Ø16.5).
+  Los cables de sonda de 3–4 mm llevan `cable_sleeve` en los PG9 (mínimo 4 mm).
 - **Depósito** (medido, aprox.): 580×480 mm, cuerpo de 330 mm
   y tapa de 10 mm, esquinas redondeadas, torre de 6" al centro y una pinza de
   cierre al centro de cada lado. La tapa asienta en un borde de 10×10 mm que
   **no** se usa para colgar: un gancho quedaría entre la tapa y el sello.
 - **Dónde va cada módulo** (plano `cad/out/preview/lid_layout.png`):
-  portasondas en la tapa (barreno Ø51, centro +175/−95 mm desde el centro, a
-  63 mm de la torre). En la pared frontal, sin tapar la pinza central: la
+  un collar por sonda en la tapa (barrenos de 25 mm en x = +120, +175 y +230,
+  y = −110 desde el centro). En la pared frontal, sin tapar la pinza central: la
   estación a la izquierda (15 mm bajo el borde, 8 cm sobre el piso), el
-  flotador de nivel al centro-izquierda a 7.5 cm del fondo y AQUA a la derecha.
+  flotador de nivel al centro-izquierda a 7.5 cm del fondo y los módulos pH y TDS a
+  la derecha, cada uno con su placa de riel.
   La estación cuelga de una placa con dos rieles atornillada a la pared del
   depósito con M4 y arandela ancha (≈1.5 kg con la fuente; no usar solo VHB).
   Al abrir la tapa del depósito, los cables de sonda (largos) dan la holgura.
@@ -70,23 +81,21 @@ sólido es inválido.
   cola de milano (14→20 mm, 5 mm) abierta hacia abajo; se cuelgan deslizando
   sobre una placa con rieles macho. Se usan placas planas; el gancho
   (`hook=True`) queda disponible en código, sin uso en este depósito.
-- **Portasondas "nenúfar"**: placa Ø104 que bloquea la luz del agujero
-  (menos algas), collar centrador en el agujero de la tapa, tres fundas
-  paralelas unidas por un alma triangular y arandelas TPU partidas que
-  permiten ajustar la profundidad de cada sonda.
+- **Collar "brote" por sonda**: disco Ø46 que tapa la luz de su barreno (menos
+  algas), centrador, funda con arandela TPU partida para ajustar la profundidad.
 
 ## Principios de diseño aplicados
 
 | Principio | Dónde |
 |---|---|
-| Lenguaje orgánico con sentido | Estación con tapa hoja, cápsulas guijarro, nervaduras de hoja, ventilas en racimo de burbujas (Frutiger Aero), portasondas nenúfar |
+| Lenguaje orgánico con sentido | Estación con tapa hoja, cápsulas guijarro, nervaduras de hoja, ventilas en racimo de burbujas (Frutiger Aero), collares "brote" |
 | Sellado y tornillos ocultos | Junta TPU en ranura; M3 fuera de la junta, ocultos bajo tapones TPU (estación) o desde abajo en pétalos (cápsulas) |
-| Agua: goteo hacia afuera | Puertos al frente con bucle de goteo, falda que cubre ventilas, sin aberturas hacia arriba |
+| Agua: goteo hacia afuera | Tomas mirando hacia abajo y empotradas, visera sobre las laterales, conector IP67, sin aberturas hacia arriba |
 | Separación eléctrica y térmica | Fuente ventilada en cámara trasera / electrónica sellada adelante; 24 V internos; analógico a la izquierda, potencia a la derecha |
-| A prueba de errores (poka-yoke) | Lados distintos por tipo de puerto, etiquetas grabadas, AQUA PG9 y pH Ø16 de tamaño distinto |
+| A prueba de errores (poka-yoke) | Sensores abajo y potencia al costado, número de vías distinto (2/3/4), etiquetas grabadas sobre cada toma |
 | Tolerancia a variantes | Cunas perimetrales con puentes para cintillo, sin depender de barrenos (vendedores reportan 51–62 mm para XL4015) |
 | Mantenimiento con una herramienta | Solo tornillos M3 + insertos térmicos; tapas removibles sin desconectar; módulos deslizan a una mano |
-| Ergonomía y semántica | Separación de 26 mm entre puertos (llave PG9); sensores abajo, potencia al costado; la punta de la hoja indica arriba |
+| Ergonomía y semántica | Tomas a 20 mm, conector de un clic sin herramienta; sensores abajo, potencia al costado; la punta de la hoja indica arriba |
 | Minimizar piezas (DFMA) | Fuente y control en una estación; tapa que solo entra en una posición; un tipo de prensaestopas y de tornillo |
 | Estado discreto | Conducto de luz del LED de estado en lugar de pantallas o luces brillantes |
 | Diseño para impresión | Sin soportes: voladizos ≤45°, conos bajo pétalos, tapas impresas boca abajo; holgura 0.3 mm; probetas antes de piezas grandes |
@@ -104,7 +113,7 @@ una cara corta, sin ventilador; placa pH 42×33, componentes 12.5 mm de alto,
 BNC sobresale 17 mm y pines 5 mm (el BNC mira a los puertos); placa TDS 42×32,
 conectores de 5 mm de alto, centrados en los lados cortos y sobresaliendo
 10 mm y 8 mm; sondas pH Ø12 y TDS Ø13 (parte ancha); cables de sonda 3–4 mm.
-Agujero del portasondas fijado por diseño: sierra copa 2" (51 mm).
+Barreno de cada collar fijado por diseño: 25 mm (1").
 Modelos enviados: válvula pinch base 40×45.5, disco Ø30 (SG90, tubo PTFE
 6 mm); BH1750 base 79×40×18, domo Ø40×24; Solar Shield V2 Ø46×~79 total;
 caja ESP32 externa 65×54.5 (confirma placa ~51×28).
@@ -128,7 +137,7 @@ Decisión pendiente; no se modeló todavía.
 
 PETG 0.20 mm, 5 perímetros, 35–40 % giroide; TPU 95A a 20–30 mm/s para
 juntas y arandelas. Orden: `coupon_fit` + `coupon_rail` → ajustar `TOL`,
-`INSERT_D`, `PORT_D` → `aqua_holder` y arandelas con sondas reales → cápsulas →
+`INSERT_D`, `PORT_D`, `SS_FEMALE` → collares y arandelas con sondas reales → cápsulas →
 estación. Probar estanqueidad con cajas vacías; ninguna pieza es IP65 por sí
 misma. Vigilar la temperatura de la cámara de la fuente (PETG ~70 °C de
 deformación) durante 1–2 h a carga real antes de cerrar.

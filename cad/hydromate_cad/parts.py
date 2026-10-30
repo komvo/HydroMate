@@ -6,60 +6,41 @@ import cadquery as cq
 from . import common as C
 from . import params as P
 
-# --- AQUA-01: portasondas "nenúfar" -----------------------------------------
-PAD_D, PAD_T = 104.0, 4.0
-SLEEVE_WALL, SLEEVE_UP, SLEEVE_DOWN = 2.4, 10.0, 45.0
-PROBE_ORDER = (("ph", 90), ("tds", 210), ("temp", 330))   # ángulos en planta
+# --- Collar por sonda (cada módulo es independiente) ---------------------------
+COLLAR_HOLE = 25.0          # barreno de 1 in en la tapa por sonda
+COLLAR_D, PAD_T = 46.0, 4.0
+SLEEVE_WALL, SLEEVE_UP, SLEEVE_DOWN = 2.4, 10.0, 40.0
+PAD_D = COLLAR_D
 
 
 def _bore(key):
     return P.PROBE_D[key][0] + 2 * P.GROMMET_T + 0.3
 
 
-# radio mínimo para que las tres fundas no choquen (a 120°)
-PROBE_R = max(_bore(k) + 2 * SLEEVE_WALL for k in P.PROBE_D) / math.sqrt(3) + 0.8
+def probe_collar(key):
+    """Collar "brote": apoya sobre la tapa, centra en su barreno y guía la sonda.
 
-
-def probe_holder():
-    """Se apoya sobre la tapa del depósito; la placa bloquea la luz (algas).
-
-    z=0 es la cara superior de la tapa del depósito.
+    z=0 es la cara superior de la tapa. La placa tapa la luz del barreno.
     """
-    hole_d, lid_t = P.LID_HOLE_D[0], P.LID_T[0]
-    pad = cq.Workplane("XY").circle(PAD_D / 2).extrude(PAD_T)
-    # muesca de nenúfar orientada hacia la cápsula AQUA (frente, -Y)
-    notch = (cq.Workplane("XY").polyline([(0, -PAD_D * 0.18), (-9, -PAD_D), (9, -PAD_D)])
-             .close().extrude(PAD_T + 1))
-    pad = C.safe_fillet(pad.cut(notch), ">Z", 1.5)
-    out = pad.union(cq.Workplane("XY").workplane(offset=-lid_t)
-                    .circle(hole_d / 2 - 0.4).circle(hole_d / 2 - 2.4).extrude(lid_t))
-    centers = []
-    for key, ang in PROBE_ORDER:
-        x, y = PROBE_R * math.cos(math.radians(ang)), PROBE_R * math.sin(math.radians(ang))
-        centers.append((key, x, y))
-        od = _bore(key) + 2 * SLEEVE_WALL
-        sl = cq.Workplane("XY").workplane(offset=-SLEEVE_DOWN).center(x, y).circle(od / 2) \
-            .extrude(SLEEVE_DOWN + PAD_T + SLEEVE_UP)
-        out = out.union(C.safe_fillet(sl, ">Z", 1.0))
-    # alma triangular que mantiene las fundas paralelas bajo la tapa
-    tri = [(x, y) for _, x, y in centers]
-    web = cq.Workplane("XY").workplane(offset=-SLEEVE_DOWN).polyline(tri).close() \
-        .extrude(SLEEVE_DOWN - lid_t)
-    out = out.union(web)
-    for key, x, y in centers:
-        b = _bore(key)
-        out = out.cut(cq.Workplane("XY").workplane(offset=-SLEEVE_DOWN - 1).center(x, y)
-                      .circle(b / 2).extrude(SLEEVE_DOWN + PAD_T + SLEEVE_UP + 2))
-        out = out.cut(cq.Workplane("XY").workplane(offset=PAD_T + SLEEVE_UP - 1.6).center(x, y)
-                      .circle(b / 2 + 2.2).extrude(2))
-    # nervaduras radiales grabadas y tres barrenos M3 opcionales a la tapa
-    for ang in (30, 150, 270):
-        a = math.radians(ang)
-        cx, cy = 36 * math.cos(a), 36 * math.sin(a)
-        out = out.cut(cq.Workplane("XY").workplane(offset=PAD_T - 0.6).center(cx, cy)
-                      .slot2D(22, 1.4, ang).extrude(1))
-        hx, hy = 46 * math.cos(a + 0.5), 46 * math.sin(a + 0.5)
-        out = out.cut(cq.Workplane("XY").center(hx, hy).circle(P.M3_CLEAR / 2).extrude(PAD_T + 1))
+    od = _bore(key) + 2 * SLEEVE_WALL
+    out = C.safe_fillet(cq.Workplane("XY").circle(COLLAR_D / 2).extrude(PAD_T), ">Z", 1.5)
+    out = out.union(cq.Workplane("XY").workplane(offset=-P.LID_T[0])
+                    .circle(COLLAR_HOLE / 2 - 0.4).extrude(P.LID_T[0]))
+    sl = cq.Workplane("XY").workplane(offset=-SLEEVE_DOWN).circle(od / 2)         .extrude(SLEEVE_DOWN + PAD_T + SLEEVE_UP)
+    out = out.union(C.safe_fillet(sl, ">Z", 1.0))
+    b = _bore(key)
+    out = out.cut(cq.Workplane("XY").workplane(offset=-SLEEVE_DOWN - 1).circle(b / 2)
+                  .extrude(SLEEVE_DOWN + PAD_T + SLEEVE_UP + 2))
+    out = out.cut(cq.Workplane("XY").workplane(offset=PAD_T + SLEEVE_UP - 1.6)
+                  .circle(b / 2 + 2.2).extrude(2))
+    for ang in (0, 120, 240):
+        a = math.radians(ang + 90)
+        r = COLLAR_D / 2 - 5
+        out = out.cut(cq.Workplane("XY").center(r * math.cos(a), r * math.sin(a))
+                      .circle(P.M3_CLEAR / 2).extrude(PAD_T + 1))
+        out = out.cut(cq.Workplane("XY").workplane(offset=PAD_T - 0.6)
+                      .center(0.55 * r * math.cos(a + 1.05), 0.55 * r * math.sin(a + 1.05))
+                      .slot2D(9, 1.2, math.degrees(a + 1.05)).extrude(1))
     return out
 
 
@@ -124,6 +105,19 @@ def coupon_fit():
                       .center(25, 6 + 9 * i).circle(d / 2).extrude(10))
     return out.cut(cq.Workplane("XY").workplane(offset=14 - P.GROOVE_D)
                    .center(-31, 15).rect(P.GROOVE_W, 26).extrude(5))
+
+
+def coupon_dock():
+    """Probeta de las tomas: un pozo y hueco de funda para 2, 3 y 4 vías."""
+    out = cq.Workplane("XY").box(80, 50, 3, centered=(True, True, False))
+    out = out.union(cq.Workplane("XY").box(80, 50, 24, centered=(True, True, False))
+                    .translate((0, 0, -24)))
+    for n, x in ((2, -25), (3, 0), (4, 25)):
+        mt, mw, _ = P.SS_MALE[n]
+        out = out.cut(C._rrect(mt + 1.4, mw + 1.4, 25, 2.0, -25).translate((x, 0, 0)))
+        _, pocket = C.dock(n, 3.0)
+        out = out.cut(pocket.rotate((0, 0, 0), (1, 0, 0), 180).translate((x, 0, 0)))
+    return out
 
 
 def coupon_rail():

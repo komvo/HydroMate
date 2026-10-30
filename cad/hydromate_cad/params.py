@@ -27,6 +27,14 @@ PORT_D = 15.5          # REF PG9: rosca 15.2 mm
 PORT_BOSS_D = 23.5
 PORT_PITCH = 26.0      # deja girar la llave de la tuerca PG9 (~19–20 mm)
 PORT_AC_D = PORT_D
+
+# Conector sellado tipo TE AMP Superseal 1.5 (kit de 352 piezas, IP67, paso 6 mm).
+# (espesor, ancho, largo) por número de vías. REF de fichas TE; los clones del
+# kit varían décimas: verificar con coupon_dock antes de imprimir la estación.
+SS_FEMALE = {2: (9.3, 17.1, 32.2), 3: (9.3, 23.1, 32.2), 4: (9.3, 27.3, 32.2)}   # toma (estación)
+SS_MALE = {2: (13.8, 19.8, 42.0), 3: (13.8, 25.8, 42.0), 4: (13.8, 31.8, 42.0)}   # cable del módulo
+SS_OUT = 20.0          # cuánto sobresale la toma hacia afuera para que entre el macho
+SLEEVE_T = 1.0         # funda TPU que sella la toma en la pared
 PORT_GX16_D = 16.2     # REF barreno GX16 16 mm
 
 # Riel universal cola de milano: misma interfaz para todos los módulos.

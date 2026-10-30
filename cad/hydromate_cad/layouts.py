@@ -68,7 +68,7 @@ def station_front(path):
     """Vista frontal sin tapa: tarjetas sobre el tabique y fuente detrás."""
     S = station
     fig, ax = plt.subplots(figsize=(7.5, 9.5), dpi=110)
-    ax.add_patch(Rectangle((-S.WO / 2, 0), S.WO, S.H, fc="#f7f7f2", ec="#3f6e64", lw=2))
+    ax.add_patch(Rectangle((-S.WO / 2, -S.PLINTH), S.WO, S.H + S.PLINTH, fc="#f7f7f2", ec="#3f6e64", lw=2))
     ax.add_patch(Rectangle((-S.PSU_W / 2, S.T + S.TERM), S.PSU_W, S.PSU_L, fill=False,
                            ec="#999", ls="--"))
     ax.text(S.PSU_W / 2 - 4, S.H - 22, "fuente 24 V\n(cámara trasera)", ha="right",
@@ -79,17 +79,21 @@ def station_front(path):
         w, h = (L, Wd) if rot == 0 else (Wd, L)
         ax.add_patch(Rectangle((x - w / 2, z - h / 2), w, h, fc=COLOR[key], ec="#333"))
         ax.text(x, z, NAMES[key], ha="center", va="center", fontsize=6.5)
-    for (name, _), x in zip(S.FRONT_PORTS, S._front_xs()):
-        _port(ax, x, 0, name, (0, -24))
-    for (name, _), z in zip(S.SIDE_PORTS, S.SIDE_ZS):
-        _port(ax, S.WO / 2, z, name, (30, 0))
+    for (name, n), x in zip(S.SENSOR_DOCKS, S._dock_xs()):
+        ft, fw, _ = P.SS_FEMALE[n]
+        ax.add_patch(Rectangle((x - ft / 2, -S.PLINTH), ft, S.PLINTH, fc="#2b2b2b", ec="#c0392b"))
+        ax.annotate(f"{name}\n{n} vías", (x, -S.PLINTH), (x, -S.PLINTH - 30), ha="center", fontsize=7,
+                    color="#c0392b", weight="bold", arrowprops=dict(arrowstyle="<-", color="#c0392b"))
+    for (name, n), z in zip(S.SIDE_DOCKS, S.SIDE_ZS):
+        ax.add_patch(Rectangle((S.WO / 2, z - 4.65), P.SS_OUT, 9.3, fc="#2b2b2b", ec="#c0392b"))
+        ax.text(S.WO / 2 + 26, z, f"{name} ({n})", va="center", fontsize=7.5, color="#c0392b", weight="bold")
     _port(ax, *S.DC_PASS, "24 V\n(interno)", (0, 0.01), "#8e44ad")
-    ax.annotate("CA 127 V (piso, atrás)", (S.MAINS_XY[0], 0), (S.MAINS_XY[0] - 30, -60), fontsize=8,
+    ax.annotate("CA 127 V (fondo, atrás)", (S.MAINS_XY[0], -S.PLINTH), (S.MAINS_XY[0] - 40, -S.PLINTH - 55), fontsize=8,
                 color="#c0392b", weight="bold", arrowprops=dict(arrowstyle="->", color="#c0392b"))
     ax.text(0, S.LIGHT_Z, "●", color="#2b8fd6", ha="center", va="center", fontsize=9)
     ax.text(12, S.LIGHT_Z, "luz de estado", fontsize=7, va="center", color="#2b5d75")
     ax.set_xlim(-S.WO / 2 - 45, S.WO / 2 + 75)
-    ax.set_ylim(-80, S.H + 15)
+    ax.set_ylim(-S.PLINTH - 75, S.H + 15)
     ax.set_aspect("equal")
     ax.axis("off")
     ax.set_title("Estación Hoja · vista frontal sin tapa", fontsize=11, weight="bold")
@@ -98,22 +102,30 @@ def station_front(path):
     plt.close(fig)
 
 
-def aqua(path):
-    A = pods.AQUA
-    fig, ax = plt.subplots(figsize=(8, 7), dpi=110)
-    _outline(ax, A.a, A.b)
-    for k, xy, r in A.layout:
-        _board(ax, k, xy, r)
-    labels = ["pH\n(sonda,\nBNC)", "TDS\n(sonda)", "T agua\n(DS18B20)", "HUB\n→ CTRL"]
-    for lab, x in zip(labels, A.port_xs()):
-        _port(ax, x, -C.se_y(A.a, A.b, x), lab, (0, -26))
-    _rear(ax, A.b, (0.0,), "ranura de riel → pared del depósito")
-    _finish(ax, fig, path, "AQUA-01 cápsula · vista superior sin tapa", (A.a + 25, A.b + 50))
+def sensor_pods(path):
+    """Módulos pH y TDS: una placa por cápsula, sonda entra y cable fijo sale."""
+    fig, axs = plt.subplots(1, 2, figsize=(11, 5.5), dpi=110)
+    for ax, pod, labels in ((axs[0], pods.PH, ["sonda pH\n(BNC)", "cable fijo\n→ toma pH"]),
+                            (axs[1], pods.TDS, ["sonda TDS", "cable fijo\n→ toma TDS"])):
+        _outline(ax, pod.a, pod.b)
+        for k, xy, r in pod.layout:
+            _board(ax, k, xy, r)
+        for lab, x in zip(labels, pod.port_xs()):
+            _port(ax, x, -C.se_y(pod.a, pod.b, x), lab, (0, -26))
+        _rear(ax, pod.b, (0.0,), "riel → pared del depósito")
+        ax.set_title(f"Módulo {pod.title} · vista superior sin tapa", fontsize=10, weight="bold")
+        ax.set_xlim(-pod.a - 25, pod.a + 25)
+        ax.set_ylim(-pod.b - 55, pod.b + 25)
+        ax.set_aspect("equal")
+        ax.axis("off")
+    fig.tight_layout()
+    fig.savefig(path, facecolor="white")
+    plt.close(fig)
 
 
 def draw_all(folder):
     station_front(f"{folder}/layout_station.png")
-    aqua(f"{folder}/layout_aqua.png")
+    sensor_pods(f"{folder}/layout_sensor_pods.png")
     rail_explainer(f"{folder}/rail_detail.png")
 
 
