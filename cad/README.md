@@ -32,8 +32,7 @@ masa, si cabe en la K1C y supuestos por medir). `out/` es reproducible.
 | `params.py` | Impresora, holguras, puertos, componentes y medidas por validar |
 | `common.py` | Contorno superelipse, puertos en pared curva, riel cola de milano, cunas, grabados |
 | `enclosure.py` | Cuerpo sellado, tapa domo, junta TPU, ranuras traseras |
-| `hub.py` | CTRL-01: caja electrónica sellada, tapa, tapón USB |
-| `power.py` | POWER-01: torre ventilada para la fuente, capuchón y base "Raíz" |
+| `station.py` | Estación "Hoja": cuerpo de dos cámaras (fuente + electrónica), tapa hoja, junta, tapones y conducto de luz |
 | `pods.py` | Cápsulas AQUA-01 y LIGHT-01, pasacables partido del pH |
 | `parts.py` | Portasondas, arandelas TPU, placas de montaje, funda de cable, probetas |
 | `render.py` | Vista previa PNG sin interfaz gráfica |

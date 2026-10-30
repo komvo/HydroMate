@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.patches import Circle, Polygon, Rectangle  # noqa: E402
 
 from . import common as C  # noqa: E402
-from . import hub, pods, power  # noqa: E402
+from . import pods, station  # noqa: E402
 from . import params as P  # noqa: E402
 
 NAMES = {"esp32": "ESP32", "ads1115": "ADS1115\n(ADC)", "bus": "Bus 24V/5V\nWAGO+fusible",
@@ -64,25 +64,38 @@ def _finish(ax, fig, path, title, lim):
     plt.close(fig)
 
 
-def ctrl(path):
-    fig, ax = plt.subplots(figsize=(9, 7.4), dpi=110)
-    _outline(ax, hub.AD, hub.BD)
-    for k, xy, r in hub._layout():
-        _board(ax, k, xy, r)
-    ax.add_patch(Rectangle((-37.2, -hub.BD + 20), 2.4, 2 * hub.BD - 40, fc="#999"))
-    ax.text(-36, -hub.BD + 14, "nervio\nseparador", ha="center", fontsize=6.5)
-    ax.text(-60, hub.BD - 18, "ZONA ANALÓGICA", ha="center", fontsize=8, color="#2b5d75")
-    ax.text(45, hub.BD - 18, "ZONA DE POTENCIA", ha="center", fontsize=8, color="#a0522d")
-    for (name, _), x in zip(P.HUB_FRONT_PORTS, hub._front_xs()):
-        _port(ax, x, -C.se_y(hub.AD, hub.BD, x), name, (0, -22))
-    for (name, _), y in zip(P.HUB_SIDE_PORTS, hub._side_ys()):
-        _port(ax, C.se_x(hub.AD, hub.BD, y), y, name, (30, 0))
-    _port(ax, -C.se_x(hub.AD, hub.BD, hub.ESP_Y), hub.ESP_Y, "USB", (-22, 0), "#2b5d75")
-    _port(ax, *hub.DC_XY, "24 V\n(piso)", (0, 0.01), "#8e44ad")
-    _rear(ax, hub.BD, hub.SLOT_XS, "ranuras de riel → pared del depósito")
-    ax.text(0, -hub.BD - 48, "FRENTE: cables de sensores (bajan con bucle de goteo)",
-            ha="center", fontsize=8.5)
-    _finish(ax, fig, path, "CTRL-01 principal · vista superior sin tapa", (hub.AD + 60, hub.BD + 60))
+def station_front(path):
+    """Vista frontal sin tapa: tarjetas sobre el tabique y fuente detrás."""
+    S = station
+    fig, ax = plt.subplots(figsize=(7.5, 9.5), dpi=110)
+    ax.add_patch(Rectangle((-S.WO / 2, 0), S.WO, S.H, fc="#f7f7f2", ec="#3f6e64", lw=2))
+    ax.add_patch(Rectangle((-S.PSU_W / 2, S.T + S.TERM), S.PSU_W, S.PSU_L, fill=False,
+                           ec="#999", ls="--"))
+    ax.text(S.PSU_W / 2 - 4, S.H - 22, "fuente 24 V\n(cámara trasera)", ha="right",
+            fontsize=7.5, color="#777")
+    ax.add_patch(Polygon(S._leaf_pts(), closed=True, fill=False, ec="#7fb685", lw=2))
+    for key, (x, z), rot in S._layout():
+        L, Wd, _ = P.size(key)
+        w, h = (L, Wd) if rot == 0 else (Wd, L)
+        ax.add_patch(Rectangle((x - w / 2, z - h / 2), w, h, fc=COLOR[key], ec="#333"))
+        ax.text(x, z, NAMES[key], ha="center", va="center", fontsize=6.5)
+    for (name, _), x in zip(S.FRONT_PORTS, S._front_xs()):
+        _port(ax, x, 0, name, (0, -24))
+    for (name, _), z in zip(S.SIDE_PORTS, S.SIDE_ZS):
+        _port(ax, S.WO / 2, z, name, (30, 0))
+    _port(ax, *S.DC_PASS, "24 V\n(interno)", (0, 0.01), "#8e44ad")
+    ax.annotate("CA 127 V (piso, atrás)", (S.MAINS_XY[0], 0), (S.MAINS_XY[0] - 30, -60), fontsize=8,
+                color="#c0392b", weight="bold", arrowprops=dict(arrowstyle="->", color="#c0392b"))
+    ax.text(0, S.LIGHT_Z, "●", color="#2b8fd6", ha="center", va="center", fontsize=9)
+    ax.text(12, S.LIGHT_Z, "luz de estado", fontsize=7, va="center", color="#2b5d75")
+    ax.set_xlim(-S.WO / 2 - 45, S.WO / 2 + 75)
+    ax.set_ylim(-80, S.H + 15)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    ax.set_title("Estación Hoja · vista frontal sin tapa", fontsize=11, weight="bold")
+    fig.tight_layout()
+    fig.savefig(path, facecolor="white")
+    plt.close(fig)
 
 
 def aqua(path):
@@ -98,40 +111,9 @@ def aqua(path):
     _finish(ax, fig, path, "AQUA-01 cápsula · vista superior sin tapa", (A.a + 25, A.b + 50))
 
 
-def power_front(path):
-    fig, ax = plt.subplots(figsize=(6, 8.5), dpi=110)
-    A, H = power.A, power.H
-    ax.add_patch(Rectangle((-A, 0), 2 * A, H, fc="#eef3ee", ec="#3f6e64", lw=2))
-    ax.add_patch(Rectangle((-A - power.SK, H - power.SKIRT), 2 * (A + power.SK), power.SKIRT + power.CAP_H,
-                           fc="#7fb685", ec="#3f6e64"))
-    z0 = P.FLOOR + power.TERM
-    ax.add_patch(Rectangle((-power.PSU_W / 2, z0), power.PSU_W, power.PSU_L, fc="#d5d8dc", ec="#333"))
-    ax.text(0, z0 + power.PSU_L / 2, "Fuente 24 V\n197 × 130 × 40\n(vertical)", ha="center", fontsize=9)
-    ax.add_patch(Rectangle((-power.PSU_W / 2 + 10, z0 - 6), power.PSU_W - 20, 6, fc="#f6d8b8", ec="#333"))
-    ax.text(0, z0 - 16, "bornes", ha="center", fontsize=7.5)
-    for x, lab, c in ((-35, "CA 127 V", "#c0392b"), (35, "24 V → CTRL", "#8e44ad")):
-        ax.add_patch(Rectangle((x - 8, -2), 16, 5, fc="white", ec=c))
-        ax.annotate(lab, (x, -4), (x, -30), ha="center", fontsize=8, color=c, weight="bold",
-                    arrowprops=dict(arrowstyle="<-", color=c))
-    for z, t in ((z0 + 22, "entrada de aire"), (H - 9, "salida bajo capuchón")):
-        ax.annotate(t, (A, z), (A + 20, z), fontsize=8, color="#2b5d75", va="center",
-                    arrowprops=dict(arrowstyle="->" if z < H / 2 else "<-", color="#2b5d75"))
-    ax.annotate("", (0, H - 20), (0, z0 + 40), arrowprops=dict(arrowstyle="->", color="#2b5d75",
-                                                                lw=2, alpha=0.4))
-    ax.set_xlim(-A - 40, A + 110)
-    ax.set_ylim(-45, H + 40)
-    ax.set_aspect("equal")
-    ax.axis("off")
-    ax.set_title("POWER-01 · vista frontal en corte", fontsize=11, weight="bold")
-    fig.tight_layout()
-    fig.savefig(path, facecolor="white")
-    plt.close(fig)
-
-
 def draw_all(folder):
-    ctrl(f"{folder}/layout_ctrl.png")
+    station_front(f"{folder}/layout_station.png")
     aqua(f"{folder}/layout_aqua.png")
-    power_front(f"{folder}/layout_power.png")
     rail_explainer(f"{folder}/rail_detail.png")
 
 

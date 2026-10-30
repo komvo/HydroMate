@@ -15,12 +15,12 @@ def _mesh(shape, tol=0.4):
     return v[np.array(tris)]
 
 
-def render(parts, path, elev=24, azim=-58, title=None, size=(8, 6), notes=()):
+def render(parts, path, elev=24, azim=-58, title=None, size=(8, 6), notes=(), keep_order=False):
     """parts: lista de (shape, color|None[, alpha]); notes: [(x, y, z, texto)]."""
     fig = plt.figure(figsize=size, dpi=110)
     ax = fig.add_subplot(projection="3d")
-    if notes:
-        ax.computed_zorder = False     # etiquetas siempre encima
+    if notes or keep_order:
+        ax.computed_zorder = False     # dibuja en el orden dado; etiquetas encima
     light = np.array([-0.4, -0.6, 0.8])
     light /= np.linalg.norm(light)
     allv = []

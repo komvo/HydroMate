@@ -124,12 +124,12 @@ La evidencia real anterior de Android conserva su fecha. Registro en
 ## Diseño 3D paramétrico — 28/10/2026
 
 Modelado en CadQuery (`cad/`, entorno local `cad/.venv`), resumen en
-`docs/DESIGN_3D.md`: CTRL-01 (caja sellada), POWER-01 (torre vertical para la
-fuente medida 197×130×40), puertos PG9,
+`docs/DESIGN_3D.md`: estación "Hoja" (fuente 197×130×40 y electrónica en una
+sola caja de dos cámaras), puertos PG9,
 AQUA-01 (portasondas + cápsula), LIGHT-01, placas de riel y probetas.
 Verificado: sólidos válidos, todas las piezas caben en la K1C, STL/STEP/PNG
 generados por `build.py`. No verificado: impresión, ajuste, estanqueidad,
 temperatura de la fuente. Placas pH/TDS y fuente medidas a mano
 (aprox.), igual que sondas y cables; resto de vendedor. Depósito 580×480, cuerpo 330
-(aprox.); plano de barrenos y ubicación de módulos generado; POWER sobre la base "Raíz" en el piso. Flotador de nivel horizontal
+(aprox.); plano de barrenos y ubicación de módulos generado; estación en la pared frontal. Flotador de nivel horizontal
 montado directo en la pared frontal. Pendiente: PCB de luces. DOSE-01 no modelado (decisión pendiente).

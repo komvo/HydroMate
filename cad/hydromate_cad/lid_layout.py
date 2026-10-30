@@ -9,7 +9,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.patches import Circle, FancyBboxPatch, Rectangle  # noqa: E402
 
-from . import hub, parts, pods, power  # noqa: E402
+from . import parts, pods, station  # noqa: E402
 from . import params as P  # noqa: E402
 
 L, W, _ = P.DEPOT[0]
@@ -49,17 +49,15 @@ def draw(path):
         ax.add_patch(Rectangle((x - w / 2, y - h / 2), w, h, fc="#f5b7b1", ec="#c0392b", hatch="//"))
     ax.text(0, -W / 2 - 24, "pinza", ha="center", fontsize=7, color="#c0392b")
     # módulos en paredes exteriores (proyección), fuera de las pinzas
-    # AQUA: arriba (20 mm bajo el borde); CTRL-01: debajo de la pinza (≥75 mm)
+    # AQUA y la estación Hoja, ambas arriba y fuera de la pinza central
     wall = [("AQUA · 20 mm bajo borde", 175.0, -W / 2 - 14, 2 * pods.AQUA.a, 22, "#e9e4d4"),
-            ("CTRL-01 · ≥75 mm bajo borde", -160.0, -W / 2 - 14, 2 * hub.AD, 22, "#e9e4d4")]
+            ("Estación Hoja · 15 mm bajo borde", -165.0, -W / 2 - 14, station.WO, 22, "#e9e4d4")]
     for name, x, y, w, h, c in wall:
         ax.add_patch(Rectangle((x - w / 2, y - h / 2), w, h, fc=c, ec="#333"))
         ax.text(x, y, name, ha="center", va="center", fontsize=8)
     ax.plot([P.HFLOAT_X], [-W / 2], "o", color="#f1c40f", mec="#7a5c00", ms=9, zorder=5)
     ax.text(P.HFLOAT_X, -W / 2 + 22, f"flotador en la pared,\n{P.LEVEL_FROM_FLOOR / 10:.1f} cm del fondo",
             ha="center", fontsize=7.5, color="#7a5c00")
-    ax.text(L / 2 + 20, -W / 2 + 10, "POWER-01: torre sobre base\nRaíz, en el piso junto\nal depósito (11 cm de alto)",
-            fontsize=8, color="#3f6e64", va="bottom")
     ax.text(0, -W / 2 - 50, "FRENTE", ha="center", fontsize=9, weight="bold")
     ax.text(0, W / 2 + 20, f"Tapa {L:.0f} × {W:.0f} mm, caja 330 mm de alto", ha="center", fontsize=9)
     ax.set_xlim(-L / 2 - 40, L / 2 + 150)

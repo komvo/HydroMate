@@ -7,7 +7,7 @@ from pathlib import Path
 
 import cadquery as cq
 
-from . import hub, lid_layout, parts, pods, power, render
+from . import lid_layout, parts, pods, render, station
 from . import params as P
 
 L, W, H = P.DEPOT[0]
@@ -66,27 +66,25 @@ def full(step_dir, out_png):
     items += [(cq.Solid.makeCylinder(9, 18, V(fx, yw - 14, fz), V(0, 1, 0)), "#f1c40f"),
               (cq.Solid.makeCylinder(4, 45, V(fx, yw + 4, fz), V(0, 1, 0)), "#f1c40f"),
               (cq.Solid.makeCylinder(13, 22, V(fx - 11, yw + 55, fz), V(1, 0, 0)), "#f1c40f")]
-    # AQUA y CTRL en la pared frontal
+    # AQUA en la pared frontal derecha
     a = pods.AQUA
     z_aqua = BODY_H - 20 - (a.h + 16)
     m, p = _on_front_wall(S("aqua_pod_body"), S("aqua_mount_flat"), a.b, 175, z_aqua)
     lid_a = S("aqua_pod_lid").translate(V(175, -W / 2 - parts.PLATE_T - (a.b + 4), z_aqua + a.h))
     items += [(p, "#c9a66b"), (m, "#e9e4d4"), (lid_a, "#7fb685")]
-    z_ctrl = BODY_H - 75 - (hub.H_BODY + hub.H_LID)
-    m, p = _on_front_wall(S("hub_body"), S("hub_mount_flat"), hub.BD, -160, z_ctrl)
-    lid_c = S("hub_lid").translate(V(-160, -W / 2 - parts.PLATE_T - (hub.BD + 4), z_ctrl + hub.H_BODY))
-    items += [(p, "#c9a66b"), (m, "#e9e4d4"), (lid_c, "#7fb685")]
-    # POWER sobre su base "Raíz", en el piso junto al depósito
-    px, py, pz = L / 2 + 150, -40.0, power.STAND_H
-    items += [(S("power_stand").translate(V(px, py, 0)), "#7fb685"),
-              (S("power_body").translate(V(px, py, pz)), "#5b8c85"),
-              (S("power_cap").translate(V(px, py, pz + power.H)), "#a7c4a0")]
+    # estación Hoja (fuente + electrónica) en la pared frontal izquierda
+    z_st = BODY_H - 15 - station.H
+    x_st = -165.0
+    y_st = -W / 2 - parts.PLATE_T - (station.D / 2 + 6)
+    rail_z = z_st + station.H - 25 - 61
+    items += [(S("station_mount").translate(V(x_st, -W / 2 - parts.PLATE_T, rail_z)), "#c9a66b"),
+              (S("station_body").translate(V(x_st, y_st, z_st)), "#e9e4d4"),
+              (S("station_cover").translate(V(x_st, y_st, z_st)), "#7fb685")]
     notes = [(0, 0, H + 270, "Torre PVC 6\""),
              (hx + 40, hy, H + 60, "Portasondas\n(pH, TDS, T°)"),
              (fx, yw - 60, fz - 40, "Flotador de nivel\n(en la pared)"),
              (175, -W / 2 - 120, BODY_H + 40, "AQUA"),
-             (-160, -W / 2 - 170, z_ctrl + 90, "CTRL-01\n(principal)"),
-             (px, py - 60, pz + power.H + 60, "POWER\nsobre base Raíz"),
+             (x_st, y_st - 80, z_st + station.H + 10, "Estación Hoja\n(fuente + control)"),
              (0, -W / 2 - 10, BODY_H + 20, "pinza")]
     render.render(items, out_png, elev=20, azim=-62, size=(12, 9),
                   title="HydroMate: depósito con todos los módulos", notes=notes)

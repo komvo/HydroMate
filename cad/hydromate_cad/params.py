@@ -54,14 +54,6 @@ OVERHANG = {"tds": (10.0, 8.0), "ph4502c": (17.0, 5.0)}
 
 N_MOSFET = 3   # bomba 24 V, luces, reserva
 
-# Puertos del módulo principal: (etiqueta tapa, diámetro). AQUA agrupa pH, TDS
-# y temperatura del agua en un cable de 7–8 hilos; si se prefieren conectores
-# separados, reemplazar "AQUA" por "pH", "TDS", "TAG".
-HUB_FRONT_PORTS = [("AQUA", PORT_AC_D), ("NIV", PORT_D), ("LUX", PORT_D),
-                   ("TEX", PORT_D), ("AUX", PORT_D)]
-# Entrada de 24 V desde POWER-01: por el piso, hacia abajo (bucle de goteo).
-HUB_SIDE_PORTS = [("BOMBA", PORT_D), ("LUZ", PORT_D), ("DOSIS", PORT_D)]
-
 # Sondas sumergidas (diámetro del cuerpo que pasa por la funda).
 PROBE_D = {"ph": (12.0, "CONF"), "tds": (13.0, "CONF"), "temp": (6.0, "REF")}
 CABLE_D = 3.5          # cables de sonda 3–4 mm (medido); menor que el mínimo PG9
@@ -81,8 +73,8 @@ RIM_T = (5.0, "N/A")           # solo para la placa con gancho (no recomendada)
 TOWER_OD = (168.0, "REF")      # PVC 6 in; 160 si es sanitario: medir al perforar
 LEVEL_FROM_FLOOR = 75.0        # nivel mínimo a 5–10 cm del fondo
 # Flotador horizontal: se monta directo en la pared frontal con su empaque y
-# tuerca (el barreno se hace con la herramienta que trae). Queda bajo CTRL-01.
-HFLOAT_X = -160.0              # mismo eje que CTRL-01 en la pared frontal
+# tuerca (el barreno se hace con la herramienta que trae).
+HFLOAT_X = -40.0               # pared frontal, entre la estación y la pinza central
 
 
 def size(key):

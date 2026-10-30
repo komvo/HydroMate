@@ -9,15 +9,18 @@ from pathlib import Path
 
 import cadquery as cq
 
-from hydromate_cad import hub, layouts, lid_layout, scene, params as P, parts, pods, power, render
+from hydromate_cad import layouts, lid_layout, scene, params as P, parts, pods, render, station
 
 OUT = Path(__file__).parent / "out"
 PETG, TPU = "PETG", "TPU 95A"
 
 
-def _plate_hub(hook):
-    rail = hub.PAD_H - 5 - 1
-    return parts.mount_plate(140, hub.PAD_H, hub.SLOT_XS, rail, hook=hook)
+STATION_RAIL = 60.0
+
+
+def _plate_station():
+    """Placa con dos rieles; se atornilla a la pared del depósito (M4 + arandela)."""
+    return parts.mount_plate(120, STATION_RAIL + 4, station.SLOT_XS, STATION_RAIL)
 
 
 def _plate_pod(pod, hook):
@@ -27,14 +30,12 @@ def _plate_pod(pod, hook):
 
 # nombre: (constructor, material, orientación de impresión)
 PARTS = {
-    "hub_body": (hub.body, PETG, "piso sobre la cama"),
-    "hub_lid": (hub.lid, PETG, "boca abajo: cara superior sobre la cama, sin soportes"),
-    "hub_gasket": (hub.gasket, TPU, "plana"),
-    "hub_usb_plug": (hub.usb_plug, TPU, "brida sobre la cama"),
-    "hub_mount_flat": (lambda: _plate_hub(False), PETG, "cara trasera sobre la cama"),
-    "power_body": (power.body, PETG, "piso sobre la cama; 234 mm de alto"),
-    "power_cap": (power.cap, PETG, "boca abajo, sin soportes"),
-    "power_stand": (power.stand, PETG, "pie sobre la cama; sin soportes"),
+    "station_body": (station.body, PETG, "de pie, piso sobre la cama; sin soportes"),
+    "station_cover": (station.cover, PETG, "cara frontal sobre la cama"),
+    "station_gasket": (station.gasket, TPU, "plana"),
+    "station_screw_cap": (station.screw_cap, TPU, "imprimir 5"),
+    "station_light_pipe": (station.light_pipe, "PETG transparente", "de pie"),
+    "station_mount": (_plate_station, PETG, "cara trasera sobre la cama"),
     "aqua_holder": (parts.probe_holder, PETG, "placa sobre la cama, fundas hacia arriba (girar 180°)"),
     "aqua_grommet_ph": (lambda: parts.probe_grommet("ph"), TPU, "brida arriba"),
     "aqua_grommet_tds": (lambda: parts.probe_grommet("tds"), TPU, "brida arriba"),
@@ -60,16 +61,12 @@ def fits_bed(bb):
 def assemblies(S):
     T = cq.Vector
     out = {}
-    if {"hub_body", "hub_lid", "hub_mount_flat", "power_body", "power_cap", "power_stand"} <= S.keys():
-        dx = hub.AD + power.A + 50
-        pz = power.STAND_H
-        out["asm_ctrl_power"] = [
-            (S["hub_mount_flat"].translate(T(0, hub.BD + 4, 0)), "#c9a66b"),
-            (S["hub_body"], "#e9e4d4"),
-            (S["hub_lid"].translate(T(0, 0, hub.H_BODY)), "#7fb685"),
-            (S["power_stand"].translate(T(dx, 0, 0)), "#7fb685"),
-            (S["power_body"].translate(T(dx, 0, pz)), "#5b8c85"),
-            (S["power_cap"].translate(T(dx, 0, pz + power.H)), "#a7c4a0")]
+    if {"station_body", "station_cover", "station_mount"} <= S.keys():
+        z = station.H - 25 - (STATION_RAIL + 1)
+        out["asm_station"] = [
+            (S["station_mount"].translate(T(0, station.D / 2 + 6, z)), "#c9a66b"),
+            (S["station_body"], "#e9e4d4"),
+            (S["station_cover"], "#7fb685")]
     if {"aqua_pod_body", "aqua_pod_lid", "aqua_mount_flat"} <= S.keys():
         a = pods.AQUA
         out["asm_aqua_pod"] = [
@@ -106,7 +103,8 @@ def main(argv):
               flush=True)
     if do_render:
         for name, items in assemblies(S).items():
-            render.render(items, str(OUT / "preview" / f"{name}.png"), title=name, elev=18)
+            render.render(items, str(OUT / "preview" / f"{name}.png"), title=name, elev=14,
+                          keep_order=True)
     lines = ["# Reporte de generación", "",
              "| Pieza | Material | Caja mm | Masa sólida g* | Cabe K1C | Sólido | Orientación |",
              "|---|---|---|---|---|---|---|"]

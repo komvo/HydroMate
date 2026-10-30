@@ -351,11 +351,12 @@ Propuesta pendiente de validación física.
   la fuente medida (197×130×40) no cabe acostada en la K1C; va en POWER-01, torre
   vertical ventilada en el mismo riel. Alternativa: caja eléctrica comercial.
 - Montaje: placas planas en la pared exterior (el borde de la tapa no se usa: rompería el
-  sello); POWER-01 fuera de la caja, sobre la base impresa "Raíz" (11 cm), sin depender
-  de un muro.
+  sello). ~~POWER-01 fuera de la caja, en muro y luego sobre la base "Raíz"~~
+  reemplazado el 30/10: fuente y electrónica se integran en la estación "Hoja" (dos
+  cámaras, 24 V internos), colgada del depósito; un solo cable externo de potencia.
 - Puertos con prensaestopas PG9 (comprados) + pigtail al conector automotriz de 14 vías;
   pH por pasacables TPU partido por su BNC.
-- Montaje universal por riel cola de milano; AQUA propone un cable de 7–8 hilos al
-  principal (reversible en `HUB_FRONT_PORTS`).
+- Montaje universal por riel cola de milano; AQUA propone un cable de 7–8 hilos a la
+  estación (reversible en `FRONT_PORTS` de `station.py`).
 - Dosificación: frascos comprados + bastidor impreso; se recomienda peristáltica sobre
   gravedad/pinch. No decidido.
