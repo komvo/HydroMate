@@ -84,15 +84,18 @@ def station_front(path):
         ax.add_patch(Rectangle((x - ft / 2, -S.PLINTH), ft, S.PLINTH, fc="#2b2b2b", ec="#c0392b"))
         ax.annotate(f"{name}\n{n} vías", (x, -S.PLINTH), (x, -S.PLINTH - 30), ha="center", fontsize=7,
                     color="#c0392b", weight="bold", arrowprops=dict(arrowstyle="<-", color="#c0392b"))
-    for (name, n), z in zip(S.SIDE_DOCKS, S.SIDE_ZS):
-        ax.add_patch(Rectangle((S.WO / 2, z - 4.65), P.SS_OUT, 9.3, fc="#2b2b2b", ec="#c0392b"))
-        ax.text(S.WO / 2 + 26, z, f"{name} ({n})", va="center", fontsize=7.5, color="#c0392b", weight="bold")
+    for docks, sx in ((S.SIDE_DOCKS, 1), (S.LEFT_DOCKS, -1)):
+        for (name, n), z in zip(docks, S.SIDE_ZS):
+            x0 = S.WO / 2 if sx > 0 else -S.WO / 2 - P.SS_OUT
+            ax.add_patch(Rectangle((x0, z - 4.65), P.SS_OUT, 9.3, fc="#2b2b2b", ec="#c0392b"))
+            ax.text(sx * (S.WO / 2 + 26), z, f"{name} ({n})", va="center", fontsize=7.5,
+                    ha="left" if sx > 0 else "right", color="#c0392b", weight="bold")
     _port(ax, *S.DC_PASS, "24 V\n(interno)", (0, 0.01), "#8e44ad")
-    ax.annotate("CA 127 V (fondo, atrás)", (S.MAINS_XY[0], -S.PLINTH), (S.MAINS_XY[0] - 40, -S.PLINTH - 55), fontsize=8,
+    ax.annotate("CA 127 V (costado izq., atrás)", (-S.WO / 2, S.MAINS_Z), (-S.WO / 2 - 10, -S.PLINTH - 55), fontsize=8,
                 color="#c0392b", weight="bold", arrowprops=dict(arrowstyle="->", color="#c0392b"))
     ax.text(0, S.LIGHT_Z, "●", color="#2b8fd6", ha="center", va="center", fontsize=9)
     ax.text(12, S.LIGHT_Z, "luz de estado", fontsize=7, va="center", color="#2b5d75")
-    ax.set_xlim(-S.WO / 2 - 45, S.WO / 2 + 75)
+    ax.set_xlim(-S.WO / 2 - 85, S.WO / 2 + 85)
     ax.set_ylim(-S.PLINTH - 75, S.H + 15)
     ax.set_aspect("equal")
     ax.axis("off")
@@ -102,30 +105,8 @@ def station_front(path):
     plt.close(fig)
 
 
-def sensor_pods(path):
-    """Módulos pH y TDS: una placa por cápsula, sonda entra y cable fijo sale."""
-    fig, axs = plt.subplots(1, 2, figsize=(11, 5.5), dpi=110)
-    for ax, pod, labels in ((axs[0], pods.PH, ["sonda pH\n(BNC)", "cable fijo\n→ toma pH"]),
-                            (axs[1], pods.TDS, ["sonda TDS", "cable fijo\n→ toma TDS"])):
-        _outline(ax, pod.a, pod.b)
-        for k, xy, r in pod.layout:
-            _board(ax, k, xy, r)
-        for lab, x in zip(labels, pod.port_xs()):
-            _port(ax, x, -C.se_y(pod.a, pod.b, x), lab, (0, -26))
-        _rear(ax, pod.b, (0.0,), "riel → pared del depósito")
-        ax.set_title(f"Módulo {pod.title} · vista superior sin tapa", fontsize=10, weight="bold")
-        ax.set_xlim(-pod.a - 25, pod.a + 25)
-        ax.set_ylim(-pod.b - 55, pod.b + 25)
-        ax.set_aspect("equal")
-        ax.axis("off")
-    fig.tight_layout()
-    fig.savefig(path, facecolor="white")
-    plt.close(fig)
-
-
 def draw_all(folder):
     station_front(f"{folder}/layout_station.png")
-    sensor_pods(f"{folder}/layout_sensor_pods.png")
     rail_explainer(f"{folder}/rail_detail.png")
 
 

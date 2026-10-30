@@ -69,14 +69,6 @@ class Pod:
         return E.gasket(self.a, self.b)
 
 
-# Un módulo por sensor (venta modular). Cada cápsula recibe su sonda y saca un
-# cable fijo sellado por PG9 que termina en el macho Superseal hacia la estación.
-# El pH entra con su BNC por pasacables TPU partido (Ø16.5).
-PH = Pod("ph", [("ph4502c", 0, 90)], [("SONDA", 16.5), ("CABLE", P.PORT_D)],
-         h_in=30.0, title="pH")
-TDS = Pod("tds", [("tds", 0, 90)], [("SONDA", P.PORT_D), ("CABLE", P.PORT_D)],
-          h_in=26.0, title="TDS")
-
 LIGHT = Pod("light", [("light_if", 0, 0)],
             [("HUB", P.PORT_D), ("LED", P.PORT_D)], h_in=28.0, title="LUZ")
 

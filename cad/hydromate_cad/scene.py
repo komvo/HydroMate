@@ -7,7 +7,7 @@ from pathlib import Path
 
 import cadquery as cq
 
-from . import lid_layout, parts, pods, render, station
+from . import cartridge as K, lid_layout, parts, pods, render, station
 from . import params as P
 
 L, W, H = P.DEPOT[0]
@@ -63,12 +63,6 @@ def full(step_dir, out_png):
     items += [(cq.Solid.makeCylinder(9, 18, V(fx, yw - 14, fz), V(0, 1, 0)), "#f1c40f"),
               (cq.Solid.makeCylinder(4, 45, V(fx, yw + 4, fz), V(0, 1, 0)), "#f1c40f"),
               (cq.Solid.makeCylinder(13, 22, V(fx - 11, yw + 55, fz), V(1, 0, 0)), "#f1c40f")]
-    # módulos pH y TDS en la pared frontal derecha
-    for pod, x in ((pods.PH, 125.0), (pods.TDS, 215.0)):
-        z = BODY_H - 20 - (pod.h + 16)
-        m, p = _on_front_wall(S(f"{pod.name}_pod_body"), S(f"{pod.name}_mount"), pod.b, x, z)
-        lid_p = S(f"{pod.name}_pod_lid").translate(V(x, -W / 2 - parts.PLATE_T - (pod.b + 4), z + pod.h))
-        items += [(p, "#c9a66b"), (m, "#e9e4d4"), (lid_p, "#7fb685")]
     # estación Hoja (fuente + electrónica) en la pared frontal izquierda
     z_st = BODY_H - 15 - station.H
     x_st = -165.0
@@ -77,10 +71,14 @@ def full(step_dir, out_png):
     items += [(S("station_mount").translate(V(x_st, -W / 2 - parts.PLATE_T, rail_z)), "#c9a66b"),
               (S("station_body").translate(V(x_st, y_st, z_st)), "#e9e4d4"),
               (S("station_cover").translate(V(x_st, y_st, z_st)), "#7fb685")]
+    for c, x in zip(K.ALL, station._dock_xs()):
+        off = V(x_st + x - c.cap_xy[0], y_st + station.Y_ELEC - c.cap_xy[1],
+                z_st - station.PLINTH - c.top_z())
+        items += [(S(f"cart_{c.name}_body").translate(off), "#cfe3f0"),
+                  (S(f"cart_{c.name}_lid").translate(off + V(0, 0, c.h)), "#a7c4a0")]
     notes = [(0, 0, H + 270, "Torre PVC 6\""),
              (hx + 40, hy, H + 60, "Un collar por sonda\n(pH, TDS, T agua)"),
              (fx, yw - 60, fz - 40, "Flotador de nivel\n(en la pared)"),
-             (170, -W / 2 - 120, BODY_H + 40, "Módulos pH y TDS"),
              (x_st, y_st - 80, z_st + station.H + 10, "Estación Hoja\n(fuente + control)"),
              (0, -W / 2 - 10, BODY_H + 20, "pinza")]
     render.render(items, out_png, elev=20, azim=-62, size=(12, 9),

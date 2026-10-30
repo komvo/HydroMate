@@ -51,10 +51,8 @@ def draw(path):
         ax.add_patch(Rectangle((x - w / 2, y - h / 2), w, h, fc="#f5b7b1", ec="#c0392b", hatch="//"))
     ax.text(0, -W / 2 - 24, "pinza", ha="center", fontsize=7, color="#c0392b")
     # módulos en paredes exteriores (proyección), fuera de las pinzas
-    # módulos pH/TDS y estación Hoja, arriba y fuera de la pinza central
-    wall = [("pH", 125.0, -W / 2 - 14, 2 * pods.PH.a, 22, "#e9e4d4"),
-            ("TDS", 215.0, -W / 2 - 14, 2 * pods.TDS.a, 22, "#e9e4d4"),
-            ("Estación Hoja · 15 mm bajo borde", -165.0, -W / 2 - 14, station.WO, 22, "#e9e4d4")]
+    # estación Hoja (con cartuchos abajo), fuera de la pinza central
+    wall = [("Estación Hoja + cartuchos", -165.0, -W / 2 - 14, station.WO, 22, "#e9e4d4")]
     for name, x, y, w, h, c in wall:
         ax.add_patch(Rectangle((x - w / 2, y - h / 2), w, h, fc=c, ec="#333"))
         ax.text(x, y, name, ha="center", va="center", fontsize=8)

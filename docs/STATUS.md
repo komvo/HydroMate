@@ -126,7 +126,7 @@ La evidencia real anterior de Android conserva su fecha. Registro en
 Modelado en CadQuery (`cad/`, entorno local `cad/.venv`), resumen en
 `docs/DESIGN_3D.md`: estación "Hoja" (fuente 197×130×40 y electrónica en una
 sola caja de dos cámaras) con tomas Superseal integradas, módulos de sensor
-independientes (pH y TDS con cápsula; temperatura del agua sin cápsula), un
+en cartuchos enchufables bajo la estación (pH, TDS y temperatura del agua), un
 collar por sonda, LIGHT-01, placas de riel y probetas.
 Verificado: sólidos válidos, todas las piezas caben en la K1C, STL/STEP/PNG
 generados por `build.py`. No verificado: impresión, ajuste, estanqueidad,

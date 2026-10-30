@@ -358,7 +358,10 @@ Propuesta pendiente de validación física.
   pH por pasacables TPU partido por su BNC.
 - Montaje universal por riel cola de milano. ~~AQUA: una cápsula con las tres placas y un
   cable de 7–8 hilos~~ reemplazado el 30/10 por el modelo de venta modular: un módulo
-  independiente por sensor con cable fijo y conector macho Superseal 1.5; la estación
-  tiene tomas hembra integradas (selladas con funda TPU) y un collar por sonda en la tapa.
+  independiente por sensor con conector macho Superseal 1.5; la estación tiene tomas
+  hembra integradas (selladas con funda TPU) y un collar por sonda en la tapa. Desde el
+  30/10, pH, TDS y temperatura del agua son cartuchos con su placa que se enchufan
+  directo bajo la estación (sin cable intermedio); nivel, luz y temperatura exterior
+  llegan por cable a las tomas del costado izquierdo.
 - Dosificación: frascos comprados + bastidor impreso; se recomienda peristáltica sobre
   gravedad/pinch. No decidido.

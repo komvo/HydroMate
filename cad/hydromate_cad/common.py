@@ -102,9 +102,9 @@ def dock(n, wall_t, out=None, hood=None):
     return hood, pocket
 
 
-def dock_sleeve(n, wall_t):
-    """Funda TPU: entra a presión en el hueco y abraza la toma (sella y sujeta)."""
-    ft, fw, _ = P.SS_FEMALE[n]
+def dock_sleeve(n, wall_t, male=False):
+    """Funda TPU: entra a presión en el hueco y abraza la carcasa (sella y sujeta)."""
+    ft, fw, _ = (P.SS_MALE if male else P.SS_FEMALE)[n]
     s = P.SLEEVE_T
     body = _rrect(ft + 2 * s + 0.2, fw + 2 * s + 0.2, wall_t + 3, 0.8)
     lip = _rrect(ft + 2 * s + 3, fw + 2 * s + 3, 1.0, 1.5)
@@ -116,7 +116,7 @@ def fit_se(Lc, Wc, k=1.1, n=P.N_SHAPE):
     return Lc / 2 * k, (Wc / 2) / (1 - (1 / k) ** n) ** (1 / n)
 
 
-def wall_port(a, b, side, s, z, hole_d, wall=P.WALL):
+def wall_port(a, b, side, s, z, hole_d, wall=P.WALL, n=P.N_SHAPE):
     """Puerto en pared curva. side: '-y' (frente), '+x'/'-x' (extremos).
 
     s es la coordenada a lo largo de la pared. La cara plana exterior
@@ -124,9 +124,9 @@ def wall_port(a, b, side, s, z, hole_d, wall=P.WALL):
     """
     boss_d = max(P.PORT_BOSS_D, hole_d + 8)
     if side == "-y":
-        f = lambda t: se_y(a, b, t)
+        f = lambda t: se_y(a, b, t, n)
     else:
-        f = lambda t: se_x(a, b, t)
+        f = lambda t: se_x(a, b, t, n)
     vals = [f(s + d) for d in (-boss_d / 2, 0, boss_d / 2)]
     out, inn = max(vals) + 1.5, min(vals) - wall - 2
     if side == "-y":

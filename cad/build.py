@@ -9,7 +9,7 @@ from pathlib import Path
 
 import cadquery as cq
 
-from hydromate_cad import common as C, layouts, lid_layout, scene, params as P, parts, pods, render, station
+from hydromate_cad import cartridge as K, common as C, layouts, lid_layout, scene, params as P, parts, pods, render, station
 
 OUT = Path(__file__).parent / "out"
 PETG, TPU = "PETG", "TPU 95A"
@@ -37,19 +37,21 @@ PARTS = {
     "station_light_pipe": (station.light_pipe, "PETG transparente", "de pie"),
     "station_mount": (_plate_station, PETG, "cara trasera sobre la cama"),
     "station_clamp_floor": (station.clamp_floor, PETG, "plana"),
-    "station_clamp_side": (station.clamp_side, PETG, "plana"),
+    "station_clamp_side": (station.clamp_side, PETG, "plana; imprimir 2"),
     "dock_sleeve_2": (lambda: C.dock_sleeve(2, P.WALL), TPU, "labio sobre la cama"),
     "dock_sleeve_3": (lambda: C.dock_sleeve(3, P.WALL), TPU, "labio sobre la cama"),
     "dock_sleeve_4": (lambda: C.dock_sleeve(4, P.WALL), TPU, "labio sobre la cama"),
-    "ph_pod_body": (pods.PH.body, PETG, "piso sobre la cama"),
-    "ph_pod_lid": (pods.PH.lid, PETG, "boca abajo, sin soportes"),
-    "ph_pod_gasket": (pods.PH.gasket, TPU, "plana"),
-    "ph_split_grommet": (pods.split_grommet, TPU, "brida sobre la cama"),
-    "ph_mount": (lambda: _plate_pod(pods.PH, False), PETG, "cara trasera sobre la cama"),
-    "tds_pod_body": (pods.TDS.body, PETG, "piso sobre la cama"),
-    "tds_pod_lid": (pods.TDS.lid, PETG, "boca abajo, sin soportes"),
-    "tds_pod_gasket": (pods.TDS.gasket, TPU, "plana"),
-    "tds_mount": (lambda: _plate_pod(pods.TDS, False), PETG, "cara trasera sobre la cama"),
+    "cart_ph_body": (K.PH.body, PETG, "piso sobre la cama"),
+    "cart_ph_lid": (K.PH.lid, PETG, "boca abajo, sin soportes"),
+    "cart_ph_gasket": (K.PH.gasket, TPU, "plana"),
+    "cart_ph_split_grommet": (pods.split_grommet, TPU, "brida sobre la cama"),
+    "cart_tds_body": (K.TDS.body, PETG, "piso sobre la cama"),
+    "cart_tds_lid": (K.TDS.lid, PETG, "boca abajo, sin soportes"),
+    "cart_tds_gasket": (K.TDS.gasket, TPU, "plana"),
+    "cart_temp_body": (K.TEMP.body, PETG, "piso sobre la cama"),
+    "cart_temp_lid": (K.TEMP.lid, PETG, "boca abajo, sin soportes"),
+    "cart_temp_gasket": (K.TEMP.gasket, TPU, "plana"),
+    "cart_male_sleeve_3": (lambda: C.dock_sleeve(3, 2.0, male=True), TPU, "labio sobre la cama; 1 por cartucho"),
     "collar_ph": (lambda: parts.probe_collar("ph"), PETG, "placa sobre la cama (girar 180°)"),
     "collar_tds": (lambda: parts.probe_collar("tds"), PETG, "placa sobre la cama (girar 180°)"),
     "collar_temp": (lambda: parts.probe_collar("temp"), PETG, "placa sobre la cama (girar 180°)"),
@@ -79,13 +81,13 @@ def assemblies(S):
             (S["station_mount"].translate(T(0, station.D / 2 + 6, z)), "#c9a66b"),
             (S["station_body"], "#e9e4d4"),
             (S["station_cover"], "#7fb685")]
-    if {"ph_pod_body", "ph_pod_lid", "tds_pod_body", "tds_pod_lid"} <= S.keys():
-        a, b = pods.PH, pods.TDS
-        dx = a.a + b.a + 15
-        out["asm_sensor_pods"] = [
-            (S["ph_pod_body"], "#e9e4d4"), (S["ph_pod_lid"].translate(T(0, 0, a.h)), "#7fb685"),
-            (S["tds_pod_body"].translate(T(dx, 0, 0)), "#e9e4d4"),
-            (S["tds_pod_lid"].translate(T(dx, 0, b.h)), "#7fb685")]
+    if {"station_body", "station_cover"} <= S.keys() and all(f"cart_{c.name}_body" in S for c in K.ALL):
+        items = [(S["station_body"], "#e9e4d4"), (S["station_cover"], "#7fb685")]
+        for c, x in zip(K.ALL, station._dock_xs()):
+            off = T(x - c.cap_xy[0], station.Y_ELEC - c.cap_xy[1], -station.PLINTH - c.top_z())
+            items += [(S[f"cart_{c.name}_body"].translate(off), "#cfe3f0"),
+                      (S[f"cart_{c.name}_lid"].translate(off + T(0, 0, c.h)), "#a7c4a0")]
+        out["asm_station_cartuchos"] = items
     return out
 
 
