@@ -3,12 +3,13 @@
 Revisión 28/10/2026. Estado: **modelado paramétrico generado y verificado en
 CAD; ninguna pieza impresa ni probada físicamente.** Fuente: `cad/`. Base
 documental: `HydroMate_Dossier_Integral_Diseno_3D_28-10-2026.docx`.
+Armado paso a paso: [ARMADO_3D](ARMADO_3D.md).
 
 ## Módulos
 
 | Módulo | Piezas (`cad/out/stl`) | Función |
 |---|---|---|
-| STATION-01 "Hoja" | `station_body`, `station_cover`, `station_gasket`, `station_screw_cap` (×5), `station_light_pipe`, `station_mount` | Fuente de 24 V y electrónica (ESP32, ADS1115, XL4015, 3× D4184, bus) en una sola estación con dos cámaras; todas las entradas y salidas |
+| STATION-01 "Hoja" | `station_body`, `station_psu_base`, `station_cover`, `station_gasket`, `station_screw_cap` (×5), `station_light_pipe`, `station_mount` | Fuente de 24 V y electrónica (ESP32, ADS1115, XL4015, 3× D4184, bus) en una sola estación con dos cámaras; todas las entradas y salidas |
 | Cartucho pH | `cart_ph_*`, `cart_ph_split_grommet`, `collar_ph`, `grommet_ph` | Placa PH-4502C adentro y macho fijo arriba: se enchufa desde abajo en la toma "pH" de la estación; la sonda entra por su frente |
 | Cartucho TDS | `cart_tds_*`, `collar_tds`, `grommet_tds` | Placa TDS adentro; se enchufa en la toma "TDS" |
 | Cartucho temperatura del agua | `cart_temp_*`, `collar_temp`, `grommet_temp` | Adaptador DS18B20 adentro; se enchufa en la toma "T AG" |
@@ -32,6 +33,8 @@ sólido es inválido.
     bornes abajo. Se ventila por convección: entra aire por burbujas en los
     costados, abajo, y sale por burbujas en los costados, arriba. Su único cable
     externo es el de corriente de pared, por el costado izquierdo, abajo.
+    La cámara está abierta por abajo: la fuente entra desde ahí y la cierra
+    `station_psu_base`, que lleva sus apoyos, el PG9 de CA y la entrada de aire.
   - **Adelante, sellada con junta TPU**: la electrónica sobre el tabique, dentro
     del contorno de la hoja. Los 24 V pasan por el tabique, sin cable visible.
   - **Tapa hoja**: contorno con la punta hacia arriba (pendientes ≥46°, por eso

@@ -51,7 +51,8 @@ SIDE_ZS = (34.0, 56.0, 78.0)
 PLUG_IN = P.SS_FEMALE[3][2] - FLOOR_OUT     # parte de la toma del piso dentro de la caja
 SIDE_IN = P.SS_FEMALE[3][2] - P.SS_OUT
 DC_PASS = (-30.0, 22.0)                     # paso de 24 V por el tabique (x, z)
-MAINS_Z = -8.0                              # PG9 de CA en el costado izquierdo, abajo
+MAINS_Z = -11.0                             # PG9 de CA en la base de la fuente (costado izq.)
+BASE_SCREW_Z = -12.0
 LIGHT_Z = 168.0                              # conducto de luz del LED de estado
 
 
@@ -96,7 +97,8 @@ def body():
     out = C.safe_fillet(out, ">Z", 10.0)
     out = out.edges("<Z").chamfer(1.0)
     # cámaras: la de la fuente baja hasta el zócalo; la electrónica tiene cubierta en z=0
-    out = out.cut(_rounded_box(2 * X_IN, PSU_D, H + PLINTH - 2 * T, R_PLAN - T, -PLINTH + T, Y_PSU))
+    # cámara de la fuente abierta por abajo: la fuente entra desde ahí y la cierra psu_base()
+    out = out.cut(_rounded_box(2 * X_IN, PSU_D, H + PLINTH - T + 1, R_PLAN - T, -PLINTH - 1, Y_PSU))
     out = out.cut(_rounded_box(2 * X_IN, ELEC_D, H - 2 * T, R_PLAN - T, T, Y_ELEC))
     # abertura de hoja, ranura de junta y tornillos ocultos (fuera de la junta)
     out = out.cut(_to_front(_leaf(0, -T - 1, T + 2)))
@@ -108,11 +110,7 @@ def body():
         out = out.union(_to_front(boss))
         hole = cq.Workplane("XY").workplane(offset=-T - 6).center(u, v).circle(P.INSERT_D / 2).extrude(T + 6.1)
         out = out.cut(_to_front(hole))
-    # fuente: apoyos desde el piso del zócalo y paso de 24 V por el tabique
-    z_floor = -PLINTH + T
-    for sx in (-1, 1):
-        out = out.union(cq.Workplane("XY").box(14, PSU_D, T + TERM - z_floor, centered=(True, True, False))
-                        .translate((sx * (PSU_W / 2 - 7), Y_PSU, z_floor - 0.01)))
+    # paso de 24 V por el tabique
     out = out.cut(cq.Workplane("XZ").center(*DC_PASS).circle(8).extrude(-Y_DIV - 4, both=True)
                   .intersect(cq.Workplane("XY").box(40, T + 2, 40).translate((DC_PASS[0], Y_DIV + T / 2, DC_PASS[1]))))
     # tomas del piso para cartuchos: pozos abiertos abajo; la toma queda 2 mm adentro
@@ -149,9 +147,14 @@ def body():
             if sx < 0:
                 post, hole = post.mirror("YZ"), hole.mirror("YZ")
             out = out.union(post).cut(hole)
-    # CA por el costado izquierdo de la cámara de la fuente (abajo, cerca de los bornes)
-    boss, hole = C.port_boss("x", (-WO / 2 - 1.5, Y_PSU, MAINS_Z), P.PORT_D, T + 4, P.PORT_BOSS_D)
-    out = out.union(boss).cut(hole)
+    # paso del prensaestopas de CA (montado en la base de la fuente) y tornillos de la base
+    out = out.cut(cq.Workplane("YZ").workplane(offset=-WO / 2 - 1).center(Y_PSU, MAINS_Z)
+                  .circle(P.PORT_BOSS_D / 2 + 0.5).extrude(T + 2))
+    for sx in (-1, 1):
+        out = out.cut(cq.Workplane("YZ").workplane(offset=-WO / 2 - 1).center(Y_PSU + 12, BASE_SCREW_Z)
+                      .circle(P.M3_CLEAR / 2).extrude(T + 2).mirror("YZ") if sx > 0 else
+                      cq.Workplane("YZ").workplane(offset=-WO / 2 - 1).center(Y_PSU + 12, BASE_SCREW_Z)
+                      .circle(P.M3_CLEAR / 2).extrude(T + 2))
     # ventilación de la fuente: entra abajo por los costados y sale arriba (chimenea)
     for y, z, d in C.bubbles(5, (Y_PSU - 15, Y_PSU + 15), (6.0, 26.0), (4.0, 6.0), n=8):
         out = out.cut(cq.Workplane("YZ").center(y, z).circle(d / 2).extrude(WO / 2 + 2, both=True))
@@ -252,6 +255,31 @@ def cover():
     veins = C.leaf_veins(top, center=(0, 0), length=110, scale=1.0)
     out = out.cut(veins.rotate((0, 0, 0), (0, 0, 1), 90).translate((0, 102, 0)))
     return _to_front(out)
+
+
+def psu_base():
+    """Base de la fuente: cierra por abajo su cámara.
+
+    Lleva los apoyos sobre los que descansa la fuente, el prensaestopas de CA y
+    la entrada de aire. Se fija con 2 M3 por los costados (insertos en sus paredes).
+    """
+    w, d, t = 2 * X_IN - 0.6, PSU_D - 0.6, 2.4
+    z0 = -PLINTH
+    out = _rounded_box(w, d, PLINTH, R_PLAN - T - 0.3, z0)
+    out = out.cut(_rounded_box(w - 2 * t, d - 2 * t, PLINTH, R_PLAN - T - 2.7, z0 + T))
+    for sx in (-1, 1):
+        top = H - T - PSU_L - 1.0          # 1 mm de holgura entre la fuente y el techo
+        out = out.union(cq.Workplane("XY").box(14, d - 2 * t + 0.02, top - (z0 + T), centered=(True, True, False))
+                        .translate((sx * (PSU_W / 2 - 7), 0, z0 + T - 0.01)))
+        blk = cq.Workplane("XY").box(8, 9, 10).translate((sx * (w / 2 - t - 4), 12, BASE_SCREW_Z))
+        hole = (cq.Workplane("YZ").workplane(offset=sx * (w / 2) - (P.INSERT_DEPTH + 1 if sx > 0 else 0))
+                .center(12, BASE_SCREW_Z).circle(P.INSERT_D / 2).extrude(P.INSERT_DEPTH + 1))
+        out = out.union(blk).cut(hole)
+    boss, hole = C.port_boss("x", (-w / 2, 0, MAINS_Z), P.PORT_D, t + 3, P.PORT_BOSS_D)
+    out = out.union(boss).cut(hole)
+    for x, y, d_ in C.bubbles(5, (-5, 50), (-d / 2 + 6, d / 2 - 6), (4.0, 5.0), n=14, gap=2.0):
+        out = out.cut(cq.Workplane("XY").workplane(offset=z0 - 1).center(x, y).circle(d_ / 2).extrude(T + 2))
+    return out.translate((0, Y_PSU, 0))
 
 
 def gasket():

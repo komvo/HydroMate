@@ -32,6 +32,7 @@ def _plate_pod(pod, hook):
 PARTS = {
     "station_body": (station.body, PETG, "de pie, piso sobre la cama; sin soportes"),
     "station_cover": (station.cover, PETG, "cara frontal sobre la cama"),
+    "station_psu_base": (station.psu_base, PETG, "piso sobre la cama"),
     "station_gasket": (station.gasket, TPU, "plana"),
     "station_screw_cap": (station.screw_cap, TPU, "imprimir 5"),
     "station_light_pipe": (station.light_pipe, "PETG transparente", "de pie"),
