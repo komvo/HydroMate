@@ -1,0 +1,602 @@
+<title>HydroMate en Cimatank</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Nunito+Sans:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: guía de una columna con índice lateral en escritorio; tablas en contenedores con scroll propio. */
+:root{
+  --hoja:#2F7D4E; --agua:#1F86C1; --brote:#B8E07A; --raiz:#1E2B2F; --niebla:#EEF3F1;
+  --bg:#F7FAF8; --surface:#FFFFFF; --fg:#1E2B2F; --muted:#56666A; --line:#D7E2DD;
+  --accent:#2F7D4E; --accent2:#1F86C1; --soft:#E5F1EA; --soft2:#E3EFF7; --warn:#9A5B00; --warnbg:#FFF4E0;
+  --display:"Sora",system-ui,sans-serif; --body:"Nunito Sans",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121A1C; --surface:#18232A; --fg:#E6EEEA; --muted:#9FB0AC; --line:#2B3A3F;
+  --accent:#6CC08E; --accent2:#5BB4E8; --soft:#1C3328; --soft2:#17303F; --warn:#F2B35A; --warnbg:#332714; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121A1C; --surface:#18232A; --fg:#E6EEEA; --muted:#9FB0AC; --line:#2B3A3F;
+  --accent:#6CC08E; --accent2:#5BB4E8; --soft:#1C3328; --soft2:#17303F; --warn:#F2B35A; --warnbg:#332714; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.6}
+.wrap{max-width:1120px;margin:0 auto;padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:200px minmax(0,1fr);gap:40px}
+nav{position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px);align-self:start;font-size:14px}
+nav a{display:block;color:var(--muted);text-decoration:none;padding:4px 0}
+nav a:hover,nav a:focus-visible{color:var(--accent)}
+main{min-width:0}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.2;margin:0}
+h1{font-size:2.3rem;font-weight:700}
+h2{font-size:1.5rem;font-weight:600;margin-bottom:12px}
+h3{font-size:1.1rem;font-weight:600;margin:20px 0 8px}
+p{margin:0 0 12px;max-width:68ch}
+section{padding-top:40px;scroll-margin-top:16px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.lead{font-size:1.15rem;color:var(--muted);max-width:60ch}
+.pitchline{margin-top:20px;padding:18px 20px;background:var(--soft);border-radius:10px;font-family:var(--display);font-size:1.2rem;font-weight:500}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.tablebox{overflow-x:auto;margin:8px 0 16px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--display);font-weight:600;font-size:13px;background:var(--niebla);color:var(--raiz)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) th{background:var(--soft);color:var(--fg)}}
+:root[data-theme="dark"] th{background:var(--soft);color:var(--fg)}
+td.r,th.r{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.total td{font-weight:700;border-top:2px solid var(--fg)}
+tr.us td{background:var(--soft)}
+/* Guion */
+.script{display:grid;gap:12px}
+.beat{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;padding:14px 16px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.beat .t{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:600}
+.beat .t small{display:block;color:var(--muted);font-weight:400;font-family:var(--body);font-size:13px}
+.beat p{margin:0}
+.beat .say{font-size:1.02rem}
+.beat .do{font-size:13.5px;color:var(--muted);margin-top:6px}
+.timeline{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:6px 0 18px}
+.timeline span{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted);margin-bottom:12px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.box h3{margin-top:0}
+.box ul,section ul{margin:0;padding-left:20px}
+.box li,section li{margin:4px 0}
+.stat{font-family:var(--display);font-size:1.9rem;font-weight:700;color:var(--accent)}
+.stat + p{font-size:14px;color:var(--muted);margin:0}
+.note{background:var(--warnbg);border-radius:10px;padding:14px 16px;font-size:14.5px}
+.note strong{color:var(--warn)}
+.small{font-size:13.5px;color:var(--muted)}
+.swatches{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.sw{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.sw div{height:64px}
+.sw p{margin:0;padding:8px 10px;font-size:13px}
+.sw code{font-family:var(--mono);font-size:12px;color:var(--muted)}
+details{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:8px 0}
+summary{cursor:pointer;font-weight:700}
+summary:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+details p{margin:8px 0 0}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;align-items:end}
+.calc label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.calc input,.calc select{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:16px}
+.out div{background:var(--soft);border-radius:10px;padding:12px}
+.out b{display:block;font-family:var(--mono);font-size:1.3rem}
+.out span{font-size:13px;color:var(--muted)}
+.logo-ideas{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.logo-ideas svg{width:72px;height:72px;display:block;margin-bottom:8px}
+a{color:var(--accent2)}
+@media (max-width:820px){.wrap{grid-template-columns:minmax(0,1fr)}nav{display:none}.beat{grid-template-columns:minmax(0,1fr);gap:4px}h1{font-size:1.8rem}}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+html{scroll-behavior:smooth}
+</style>
+
+<div class="wrap">
+<nav aria-label="Índice">
+  <a href="#resumen">Resumen</a>
+  <a href="#guion">Guion de 3 minutos</a>
+  <a href="#diapositivas">Diapositivas</a>
+  <a href="#producto">Producto y modularidad</a>
+  <a href="#mercado">Mercado y público</a>
+  <a href="#competencia">Competencia</a>
+  <a href="#costos">Costos y mayoreo</a>
+  <a href="#impresion">Impresión 3D</a>
+  <a href="#precios">Precios y márgenes</a>
+  <a href="#negocio">Modelo de negocio</a>
+  <a href="#simulador">Simulador</a>
+  <a href="#inversion">La petición</a>
+  <a href="#preguntas">Preguntas de los jueces</a>
+  <a href="#cuidado">Qué no afirmar</a>
+  <a href="#marca">Identidad de marca</a>
+  <a href="#fuentes">Fuentes y supuestos</a>
+</nav>
+
+<main>
+<header id="resumen">
+  <div class="eyebrow">Cimatank · noviembre 2026</div>
+  <h1>HydroMate: el cerebro de cualquier cultivo hidropónico</h1>
+  <p class="lead">Guía para presentar el producto, el mercado, la competencia, los costos y el modelo de negocio en tres minutos. Solo se considera la electrónica, los módulos de sensores y la app; la torre queda fuera.</p>
+  <div class="pitchline">“HydroMate es una estación electrónica con sensores enchufables que se adapta a cualquier sistema hidropónico y te muestra en el celular cómo está tu agua, para que no pierdas tu cosecha por adivinar.”</div>
+
+  <div class="cols" style="margin-top:20px">
+    <div class="box"><div class="stat num">$5,990</div><p>Precio del kit completo: 35 % menos que un monitor importado de $9,200 que mide menos cosas</p></div>
+    <div class="box"><div class="stat num">80&nbsp;%</div><p>Margen bruto del kit completo comprando componentes al mayoreo</p></div>
+    <div class="box"><div class="stat num">−45&nbsp;%</div><p>Lo que baja el costo del kit al pasar de menudeo a mayoreo</p></div>
+    <div class="box"><div class="stat num">1 kit</div><p>Ventas al mes para cubrir los costos fijos estimados</p></div>
+  </div>
+</header>
+
+<section id="guion">
+  <div class="eyebrow">Lo que vas a decir</div>
+  <h2>Guion de 3 minutos</h2>
+  <p>Unas 450 palabras, que a ritmo tranquilo dan unos 2:55. Deja 10 segundos de colchón. Las frases en gris son lo que haces mientras hablas.</p>
+  <div class="timeline" aria-hidden="true">
+    <span style="width:11%;background:var(--raiz)"></span><span style="width:14%;background:var(--agua)"></span><span style="width:19%;background:var(--hoja)"></span><span style="width:11%;background:var(--brote)"></span><span style="width:11%;background:var(--muted)"></span><span style="width:20%;background:var(--accent2)"></span><span style="width:14%;background:var(--accent)"></span>
+  </div>
+  <div class="legend"><span><i style="background:var(--raiz)"></i>Gancho</span><span><i style="background:var(--agua)"></i>Problema</span><span><i style="background:var(--hoja)"></i>Solución</span><span><i style="background:var(--brote)"></i>Mercado</span><span><i style="background:var(--muted)"></i>Competencia</span><span><i style="background:var(--accent2)"></i>Negocio</span><span><i style="background:var(--accent)"></i>Cierre</span></div>
+
+  <div class="script">
+    <div class="beat"><div class="t">0:00–0:20<small>Gancho</small></div><div>
+      <p class="say">“¿Quién aquí ha tenido una planta que se le murió sin saber por qué? Ahora imaginen que no es una planta, es toda su cosecha, y que se perdió en una sola noche. En hidroponía eso pasa. Soy ___ y esto es HydroMate.”</p>
+      <p class="do">Entra con la estación en la mano y un cartucho sin conectar. No muestres diapositiva todavía, o solo el logo.</p></div></div>
+
+    <div class="beat"><div class="t">0:20–0:45<small>Qué es y el problema</small></div><div>
+      <p class="say">“La hidroponía es cultivar sin tierra: las raíces toman los nutrientes directo del agua. Ahorra hasta 90 % de agua y produce todo el año, en una azotea o en un invernadero. Pero el agua no perdona. Si el pH se mueve medio punto, la planta deja de absorber nutrientes. Si la bomba se detiene o el agua se calienta, las raíces se dañan en horas. Y hoy casi todos lo revisan a mano, con una pluma, cuando se acuerdan.”</p></div></div>
+
+    <div class="beat"><div class="t">0:45–1:20<small>Solución</small></div><div>
+      <p class="say">“HydroMate es el cerebro de cualquier sistema hidropónico. Es una estación que se cuelga del depósito, y sensores en cartuchos que se enchufan con un clic: pH, nutrientes, temperatura, nivel de agua y luz. Sin soldar, sin cables sueltos, con conectores sellados. Todo llega a tu celular: tus lecturas en vivo y tu historial. No importa si cultivas en torre, en tubos o en un bote. No vendemos el sistema, vendemos el cerebro que lo cuida. Y como es modular, compras solo lo que necesitas y creces cuando quieras.”</p>
+      <p class="do">Al decir “con un clic”, enchufa el cartucho. Luego muestra la app con datos reales (o el video de respaldo).</p></div></div>
+
+    <div class="beat"><div class="t">1:20–1:40<small>Mercado</small></div><div>
+      <p class="say">“La hidroponía en México se estima en casi 200 millones de dólares, y la de casa crece cerca de 15 % al año. Le vendemos a quien cultiva en su casa, a escuelas y a pequeños productores de invernadero, que en México son la mayoría.”</p></div></div>
+
+    <div class="beat"><div class="t">1:40–2:00<small>Competencia</small></div><div>
+      <p class="say">“Hoy, un monitor importado con Wi‑Fi cuesta más de 9 mil pesos y mide tres cosas. Nuestro kit Pro mide seis y cuesta 7,490; el kit completo, 5,990. Está en español y, si un sensor se daña, cambias solo ese cartucho, no todo el equipo.”</p></div></div>
+
+    <div class="beat"><div class="t">2:00–2:35<small>Modelo de negocio</small></div><div>
+      <p class="say">“Hoy fabricar un kit nos cuesta 2,200 pesos; comprando al mayoreo, 1,200. Eso es 80 % de margen bruto. Pero lo más importante es que el cliente regresa. La sonda de pH se gasta cada año y solo se cambia la punta. Súmale la calibración y la app Pro con alertas. Cada cliente nos deja más de 5 mil pesos en dos años, y con un solo kit al mes cubrimos nuestros costos fijos.”</p>
+      <p class="do">Diapositiva 6. Señala el número de 80 % y luego el de “5 mil por cliente”.</p></div></div>
+
+    <div class="beat"><div class="t">2:35–3:00<small>Visión y cierre</small></div><div>
+      <p class="say">“Hoy medimos; mañana automatizamos: dosificar nutrientes, corregir el pH solo y llevarlo a invernaderos. Buscamos 80 mil pesos por el 10 % para fabricar nuestros primeros 50 kits, que recuperan esa inversión dos veces. HydroMate: tu cultivo, siempre en su punto.”</p>
+      <p class="do">Termina en silencio, viendo a los jueces. No digas “gracias, ¿preguntas?” antes de que te pregunten.</p></div></div>
+  </div>
+
+  <h3>Cómo practicarlo</h3>
+  <ul>
+    <li>Cronométrate en voz alta cinco veces. Si pasas de 2:55, recorta primero la competencia, nunca el cierre.</li>
+    <li>Memoriza estos números: <span class="num">90 %</span> de agua, <span class="num">15 %</span> de crecimiento, <span class="num">$5,990</span> y <span class="num">$7,490</span> de precio, <span class="num">$2,200</span> de costo hoy y <span class="num">$1,200</span> al mayoreo, <span class="num">80 %</span> de margen, <span class="num">$5,000</span> por cliente y <span class="num">1</span> kit al mes de equilibrio.</li>
+    <li>Lleva un solo objeto físico. La estación con un cartucho enchufado vale más que cualquier diapositiva.</li>
+    <li>Si la demo en vivo depende de internet, ten un video de 10 segundos de respaldo (ya tienes <code>android-datos-reales.mp4</code> en las evidencias del T5).</li>
+  </ul>
+</section>
+
+<section id="diapositivas">
+  <div class="eyebrow">Apoyo visual</div>
+  <h2>Siete diapositivas</h2>
+  <p>Una idea por diapositiva, con poco texto. Los jueces deben escucharte a ti, no leer.</p>
+  <div class="tablebox"><table>
+    <tr><th>#</th><th>Título</th><th>Qué se ve</th></tr>
+    <tr><td class="num">1</td><td>HydroMate</td><td>Logo, lema y una foto de la estación con un cartucho enchufado</td></tr>
+    <tr><td class="num">2</td><td>Cultivar sin tierra no perdona</td><td>Planta sana contra planta dañada; “±0.5 pH = nutrientes bloqueados”</td></tr>
+    <tr><td class="num">3</td><td>Enchufa, mide, cosecha</td><td>Estación + 6 módulos en forma de piezas y la pantalla de la app</td></tr>
+    <tr><td class="num">4</td><td>Un mercado que crece</td><td>USD 194 M de hidroponía en México; doméstica +14.9 % al año; los tres públicos</td></tr>
+    <tr><td class="num">5</td><td>Por qué nosotros</td><td>Tabla de 4 columnas: pluma, monitor importado, hazlo tú mismo, HydroMate</td></tr>
+    <tr><td class="num">6</td><td>Cómo ganamos dinero</td><td>Base $3,490 + módulos + consumibles + app Pro; kit de $5,990 que cuesta $1,205 (80 % de margen)</td></tr>
+    <tr><td class="num">7</td><td>Lo que sigue</td><td>Camino: monitoreo → dosificación automática → invernaderos; la petición de $80,000 por 10 %</td></tr>
+  </table></div>
+</section>
+
+<section id="producto">
+  <div class="eyebrow">Qué vendes</div>
+  <h2>Producto y modularidad</h2>
+  <p><strong>La hidroponía en una frase:</strong> cultivar plantas con las raíces en agua con nutrientes, en lugar de tierra. Se recircula el agua, por eso se gasta mucho menos, y se cultiva en espacios pequeños todo el año.</p>
+  <p><strong>Por qué automatizarla:</strong> la tierra amortigua los errores y el agua no. El pH ideal está entre 5.5 y 6.5 y un cambio de medio punto ya afecta la absorción de nutrientes. Una bomba detenida, un depósito vacío o agua demasiado caliente dañan las raíces en horas. Medir a mano una vez al día no alcanza a ver esos cambios, y quien cultiva no puede estar pendiente todo el tiempo.</p>
+
+  <div class="cols">
+    <div class="box"><h3>Estación “Hoja”</h3><ul>
+      <li>ESP32 con Wi‑Fi, convertidor ADS1115 y fuente de 24 V en una sola caja con dos cámaras.</li>
+      <li>La cámara de la electrónica va sellada con junta de TPU.</li>
+      <li>Tomas hembra integradas para sensores, bomba, luz y dosificación.</li>
+      <li>Se cuelga de cualquier depósito con una placa de rieles.</li>
+    </ul></div>
+    <div class="box"><h3>Cartuchos de sensor</h3><ul>
+      <li>pH, TDS (nutrientes) y temperatura del agua se enchufan desde abajo, sin cables.</li>
+      <li>Nivel, luz y temperatura ambiente se conectan por cable a un costado.</li>
+      <li>Conector tipo Superseal 1.5, sellado IP67, con el mismo orden de pines en todas las tomas.</li>
+      <li>Ningún módulo depende de otro.</li>
+    </ul></div>
+    <div class="box"><h3>App y servidor</h3><ul>
+      <li>App Android nativa con inicio, lecturas y historial.</li>
+      <li>Datos cifrados (MQTT con TLS → servidor → HTTPS).</li>
+      <li>Reintentos y confirmación de recepción ya probados con el ESP32 físico.</li>
+      <li>En diseño: alertas al celular, alta de Wi‑Fi por Bluetooth, perfiles por cultivo y control de actuadores.</li>
+    </ul></div>
+  </div>
+
+  <h3>Por qué la modularidad es tu mejor argumento</h3>
+  <ul>
+    <li><strong>Universal.</strong> Solo vendes la electrónica, así que sirve en torres, NFT, raíz flotante (DWC), goteo, mecha o un depósito casero. No compites con quien vende torres: puedes aliarte con ellos.</li>
+    <li><strong>Precio de entrada bajo.</strong> El cliente empieza con la estación y agrega sensores cuando los necesita.</li>
+    <li><strong>Cada venta abre otras.</strong> Cada toma vacía es un módulo que todavía puedes vender.</li>
+    <li><strong>Reparable.</strong> Si una sonda falla se cambia ese cartucho, no todo el equipo. Sin pegamento, todo atornillado.</li>
+    <li><strong>Crece contigo.</strong> Las tomas de BOMBA, LUZ y DOSIS ya existen. Hoy mide y mañana controla, sin cambiar la estación.</li>
+    <li><strong>Escalable a invernaderos.</strong> Cada estación tiene su identidad propia, así que varias estaciones pueden reportar a una sola cuenta.</li>
+  </ul>
+</section>
+
+<section id="mercado">
+  <div class="eyebrow">A quién le vendes</div>
+  <h2>Mercado y público</h2>
+  <div class="cols">
+    <div class="box"><div class="stat num">USD 194 M</div><p>Hidroponía en México en 2025, con crecimiento proyectado de 9.5 % al año hasta 2034 (IMARC). Mercado total.</p></div>
+    <div class="box"><div class="stat num">USD 103 M</div><p>Hidroponía doméstica en México en 2025, con 14.9 % al año hasta 2030 (MarketsandMarkets). Tu mercado alcanzable.</p></div>
+    <div class="box"><div class="stat num">~$1 M MXN/año</div><p>Meta inicial: el 0.05 % del segmento doméstico, unos 160 kits completos al año. Es una cifra ilustrativa.</p></div>
+  </div>
+  <p class="small">Las consultoras no coinciden: otra estima USD 52 M para 2025. Di “se estima” y cita la fuente si te preguntan.</p>
+
+  <h3>Público, en orden de prioridad</h3>
+  <div class="tablebox"><table>
+    <tr><th>Segmento</th><th>Qué le duele</th><th>Qué le vendes</th><th>Dónde está</th></tr>
+    <tr><td><strong>Huerto urbano y aficionados</strong> (25–45 años, departamentos y azoteas)</td><td>No sabe si lo está haciendo bien; viaja y se le muere el cultivo</td><td>Kit completo + app</td><td>TikTok, Instagram, grupos de Facebook de hidroponía, Mercado Libre</td></tr>
+    <tr><td><strong>Escuelas y universidades</strong></td><td>Necesitan proyectos STEM con datos reales</td><td>Paquetes de 5–10 estaciones con material didáctico</td><td>Coordinadores de ciencias, ferias, CONALEP y tecnológicos</td></tr>
+    <tr><td><strong>Pequeños productores</strong> (invernaderos de menos de 1 ha, la mayoría en México)</td><td>Pierden lotes por un pH o una bomba que nadie vigiló</td><td>Varias estaciones por nave; a futuro, dosificación</td><td>Tiendas agrícolas, asociaciones de productores, expos agro</td></tr>
+    <tr><td><strong>Restaurantes y microgreens</strong></td><td>Cultivan su propio producto y no tienen tiempo de medir</td><td>Kit completo + app Pro</td><td>Venta directa, cocinas que publican “de nuestro huerto”</td></tr>
+  </table></div>
+</section>
+
+<section id="competencia">
+  <div class="eyebrow">Contra quién compites</div>
+  <h2>Competencia</h2>
+  <div class="tablebox"><table>
+    <tr><th>Opción</th><th class="r">Precio aprox. MXN</th><th>Lo bueno</th><th>Lo que le falta</th></tr>
+    <tr><td>Plumas medidoras manuales de pH/TDS</td><td class="r">150–500</td><td>Baratas y fáciles</td><td>Hay que medir a mano, sin historial ni avisos, hay que calibrar seguido</td></tr>
+    <tr><td>Bluelab Guardian Monitor Wi‑Fi</td><td class="r">9,200–10,900</td><td>Marca reconocida y buena precisión</td><td>Solo pH, EC y temperatura; sin nivel ni luz; importado; ecosistema cerrado</td></tr>
+    <tr><td>Bluelab pH Controller Wi‑Fi</td><td class="r">9,500–12,600</td><td>Ya dosifica pH</td><td>Solo pH, precio alto</td></tr>
+    <tr><td>TrolMaster Aqua‑X (por partes)</td><td class="r">~6,200 o más</td><td>Modular</td><td>Para cultivo profesional, importado, en inglés, hay que armarlo</td></tr>
+    <tr><td>Hazlo tú mismo con Arduino</td><td class="r">800–1,500</td><td>Barato</td><td>Hay que saber electrónica, sin protección contra agua, sin app ni soporte</td></tr>
+    <tr class="us"><td><strong>HydroMate kit completo</strong> (pH, TDS, temp. del agua, nivel y app)</td><td class="r"><strong>5,990</strong></td><td>Mide más que el Guardian, modular, enchufable, conectores sellados, app en español, reparable, hecho en México</td><td>Marca nueva, falta validar en campo</td></tr>
+    <tr class="us"><td><strong>HydroMate kit Pro</strong> (los 6 sensores y app)</td><td class="r"><strong>7,490</strong></td><td>Agrega luz y temperatura ambiente: el doble de variables que el Guardian</td><td>Igual que el anterior</td></tr>
+  </table></div>
+  <p class="small">Precios de Bluelab y TrolMaster en tiendas de EE. UU. convertidos a 18.5 MXN por dólar, sin importación ni envío.</p>
+  <p><strong>Tu posición en una línea:</strong> mide más que un equipo importado, cuesta entre 20 y 45 % menos y no necesitas saber electrónica.</p>
+</section>
+
+<section id="costos">
+  <div class="eyebrow">Cuánto te cuesta</div>
+  <h2>Costos: menudeo contra mayoreo</h2>
+  <p><strong>Menudeo</strong> es lo que pagaste por pieza en tus compras de octubre o el precio típico en Mercado Libre. <strong>Mayoreo</strong> es un estimado para lotes de 25–50 piezas en AliExpress o con distribuidores, a 18.5 MXN por dólar, con envío. Verifica las cotizaciones antes de comprar.</p>
+
+  <h3>Estación base</h3>
+  <div class="tablebox"><table>
+    <tr><th>Componente</th><th class="r">Menudeo</th><th class="r">Mayoreo</th></tr>
+    <tr><td>ESP32 DevKit</td><td class="r">180</td><td class="r">90</td></tr>
+    <tr><td>ADS1115 (convertidor para pH y TDS)</td><td class="r">76</td><td class="r">40</td></tr>
+    <tr><td>Fuente 24 V, 5 A</td><td class="r">163</td><td class="r">115</td></tr>
+    <tr><td>2 reductores XL4015</td><td class="r">140</td><td class="r">65</td></tr>
+    <tr><td>3 módulos MOSFET D4184 (bomba, luz, dosis)</td><td class="r">90</td><td class="r">35</td></tr>
+    <tr><td>9 tomas Superseal hembra</td><td class="r">70</td><td class="r">30</td></tr>
+    <tr><td>PG9, tornillos M3, insertos, fusible, diodos, LED, cable</td><td class="r">100</td><td class="r">45</td></tr>
+    <tr><td>Placa: perforada en menudeo, PCB propia en lote de 50</td><td class="r">40</td><td class="r">25</td></tr>
+    <tr><td>Piezas impresas en 3D (ver siguiente sección)</td><td class="r">343</td><td class="r">267</td></tr>
+    <tr><td>Caja e instructivo</td><td class="r">50</td><td class="r">25</td></tr>
+    <tr class="total"><td>Total estación</td><td class="r">1,252</td><td class="r">737</td></tr>
+  </table></div>
+
+  <h3>Módulos de sensor (sensor + cartucho impreso + conector macho y cable)</h3>
+  <div class="tablebox"><table>
+    <tr><th>Módulo</th><th class="r">Sensor menudeo</th><th class="r">Total menudeo</th><th class="r">Sensor mayoreo</th><th class="r">Total mayoreo</th></tr>
+    <tr><td>pH (placa + sonda BNC)</td><td class="r">339</td><td class="r">402</td><td class="r">190</td><td class="r">230</td></tr>
+    <tr><td>TDS / nutrientes</td><td class="r">270</td><td class="r">330</td><td class="r">110</td><td class="r">148</td></tr>
+    <tr><td>Temperatura del agua (DS18B20)</td><td class="r">60</td><td class="r">111</td><td class="r">25</td><td class="r">55</td></tr>
+    <tr><td>Nivel (flotador)</td><td class="r">65</td><td class="r">90</td><td class="r">25</td><td class="r">35</td></tr>
+    <tr><td>Luz (BH1750 + domo)</td><td class="r">58</td><td class="r">93</td><td class="r">22</td><td class="r">39</td></tr>
+    <tr><td>Temperatura ambiente (DS18B20 + protector solar)</td><td class="r">60</td><td class="r">108</td><td class="r">25</td><td class="r">53</td></tr>
+  </table></div>
+
+  <h3>Cuánto ahorras al mayoreo</h3>
+  <div class="tablebox"><table>
+    <tr><th>Paquete</th><th class="r">Menudeo</th><th class="r">Mayoreo</th><th class="r">Ahorro</th><th class="r">%</th></tr>
+    <tr><td>Estación sola</td><td class="r">1,252</td><td class="r">737</td><td class="r">515</td><td class="r">41 %</td></tr>
+    <tr><td>Kit completo (estación + pH + TDS + temp. agua + nivel)</td><td class="r">2,185</td><td class="r">1,205</td><td class="r">980</td><td class="r">45 %</td></tr>
+    <tr><td>Lote de 50 kits completos</td><td class="r">109,250</td><td class="r">60,250</td><td class="r">49,000</td><td class="r">45 %</td></tr>
+  </table></div>
+  <p class="small">Donde más ahorras es en los sensores de pH y TDS y en el ESP32. La fuente casi no baja. Con una PCB propia eliminas cables jumper y horas de armado, que es otro ahorro aunque no se vea en la tabla.</p>
+</section>
+
+<section id="impresion">
+  <div class="eyebrow">Fabricación propia</div>
+  <h2>Costo de impresión 3D</h2>
+  <p>Calculado con las masas de <code>cad/out/REPORT.md</code>. Como las paredes son delgadas con 5 perímetros, la pieza real pesa cerca del 85 % del sólido. Supuestos: PETG a $250/kg en menudeo y $180/kg comprando 10 kg; TPU 95A a $450 y $350/kg; Creality K1C a unos 150 W ($0.45/h de luz); $2.50/h de desgaste y refacciones (boquilla, cama, bandas y amortización de la impresora); 10 % de merma por fallas.</p>
+  <div class="tablebox"><table>
+    <tr><th>Pieza o juego</th><th class="r">PETG g</th><th class="r">TPU g</th><th class="r">Horas aprox.</th><th class="r">Menudeo</th><th class="r">Mayoreo</th></tr>
+    <tr><td>Estación (cuerpo, tapa, base de fuente, soporte, peines)</td><td class="r">958</td><td class="r">15</td><td class="r">22</td><td class="r">343</td><td class="r">267</td></tr>
+    <tr><td>Cartucho pH (cuerpo, tapa, collar, juntas)</td><td class="r">97</td><td class="r">6</td><td class="r">2.5</td><td class="r">38</td><td class="r">30</td></tr>
+    <tr><td>Cartucho TDS</td><td class="r">92</td><td class="r">4</td><td class="r">2.4</td><td class="r">35</td><td class="r">28</td></tr>
+    <tr><td>Cartucho temperatura del agua</td><td class="r">66</td><td class="r">3</td><td class="r">1.8</td><td class="r">26</td><td class="r">20</td></tr>
+    <tr><td>Domo de luz (modelo descargado)</td><td class="r">~25</td><td class="r">—</td><td class="r">0.8</td><td class="r">10</td><td class="r">7</td></tr>
+    <tr><td>Protector solar de temperatura (modelo descargado)</td><td class="r">~60</td><td class="r">—</td><td class="r">2</td><td class="r">23</td><td class="r">18</td></tr>
+    <tr class="total"><td>Kit completo (estación + cartuchos pH, TDS y temp. agua)</td><td class="r">1,213</td><td class="r">28</td><td class="r">28.7</td><td class="r">442</td><td class="r">345</td></tr>
+  </table></div>
+  <h3>Capacidad de producción</h3>
+  <ul>
+    <li>Una K1C trabajando unas 22 h al día da cerca de <strong>20 kits completos al mes</strong>. La estación ocupa el 77 % del tiempo.</li>
+    <li>Cada impresora extra (unos $7,000) agrega otros 20 kits al mes. Una pequeña granja de 3–4 impresoras cubre el primer año.</li>
+    <li>Arriba de 300–500 unidades al año conviene cotizar moldes de inyección para los cartuchos: bajan a centavos por pieza, pero el molde cuesta decenas de miles de pesos.</li>
+    <li>Imprime primero las probetas (<code>coupon_fit</code>, <code>coupon_rail</code>, <code>coupon_dock</code>) para no desperdiciar una estación de casi 1 kg.</li>
+  </ul>
+</section>
+
+<section id="precios">
+  <div class="eyebrow">Por cuánto lo vendes</div>
+  <h2>Precios y márgenes</h2>
+  <p>El precio no sale de lo que te cuesta fabricar, sino de lo que vale el problema que resuelves y de cuánto cuesta la alternativa. El cliente compara contra un monitor importado de $9,200–10,900 que mide tres variables. HydroMate mide más, así que puedes cobrar cerca de ese precio y aun así darle una razón clara para cambiarse.</p>
+
+  <div class="cols">
+    <div class="box"><div class="stat num">$7,490</div><p><strong>Kit Pro</strong>, con los 6 sensores. Entre 19 y 31 % menos que el Guardian y mide el doble de variables. Muéstralo primero: hace que el kit completo se vea accesible.</p></div>
+    <div class="box"><div class="stat num">$5,990</div><p><strong>Kit completo</strong> (pH, TDS, temperatura del agua y nivel). Entre 35 y 45 % menos que el Guardian. Es el que más vas a vender.</p></div>
+    <div class="box"><div class="stat num">$4,990</div><p><strong>Preventa</strong> del kit completo, solo para los primeros 20 clientes. Genera urgencia y no rebaja tu precio de lista.</p></div>
+  </div>
+
+  <div class="tablebox"><table>
+    <tr><th>Producto</th><th class="r">Precio</th><th class="r">Costo mayoreo</th><th class="r">Margen bruto</th></tr>
+    <tr><td>Estación base (incluye nivel y temperatura del agua; app gratis)</td><td class="r">3,490</td><td class="r">827</td><td class="r">76 %</td></tr>
+    <tr><td>Módulo pH</td><td class="r">1,690</td><td class="r">230</td><td class="r">86 %</td></tr>
+    <tr><td>Módulo TDS / nutrientes</td><td class="r">1,290</td><td class="r">148</td><td class="r">89 %</td></tr>
+    <tr><td>Módulo luz</td><td class="r">690</td><td class="r">39</td><td class="r">94 %</td></tr>
+    <tr><td>Módulo temperatura ambiente</td><td class="r">690</td><td class="r">53</td><td class="r">92 %</td></tr>
+    <tr class="us"><td><strong>Kit completo</strong> (estación + pH + TDS; ahorras $480 contra comprar por separado)</td><td class="r"><strong>5,990</strong></td><td class="r">1,205</td><td class="r"><strong>80 %</strong></td></tr>
+    <tr class="us"><td><strong>Kit Pro</strong> (kit completo + luz + temperatura ambiente; ahorras $360)</td><td class="r"><strong>7,490</strong></td><td class="r">1,297</td><td class="r"><strong>83 %</strong></td></tr>
+    <tr><td>Kit completo en preventa (primeros 20)</td><td class="r">4,990</td><td class="r">1,205</td><td class="r">76 %</td></tr>
+    <tr><td>Sonda de pH de repuesto (se cambia cada 6–12 meses)</td><td class="r">590</td><td class="r">140</td><td class="r">76 %</td></tr>
+    <tr><td>Kit de calibración (pH 4, pH 7, solución de guardado)</td><td class="r">290</td><td class="r">50</td><td class="r">83 %</td></tr>
+    <tr><td>App Pro (alertas, historial ilimitado, perfiles por cultivo, varias estaciones)</td><td class="r">99/mes o 990/año</td><td class="r">~5</td><td class="r">95 %+</td></tr>
+  </table></div>
+
+  <h3>Lo que realmente te queda por kit</h3>
+  <div class="tablebox"><table>
+    <tr><th>Concepto</th><th class="r">Completo · Mercado Libre</th><th class="r">Completo · directa</th><th class="r">Pro · directa</th></tr>
+    <tr><td>Precio</td><td class="r">5,990</td><td class="r">5,990</td><td class="r">7,490</td></tr>
+    <tr><td>Comisión (ML ~15 %; pasarela de pago ~4 %)</td><td class="r">−899</td><td class="r">−240</td><td class="r">−300</td></tr>
+    <tr><td>Envío gratis que pagas tú</td><td class="r">−160</td><td class="r">−160</td><td class="r">−160</td></tr>
+    <tr><td>Reserva de garantía y devoluciones (4 %)</td><td class="r">−240</td><td class="r">−240</td><td class="r">−300</td></tr>
+    <tr><td>Costo del kit al mayoreo</td><td class="r">−1,205</td><td class="r">−1,205</td><td class="r">−1,297</td></tr>
+    <tr class="total"><td>Te queda por kit</td><td class="r">3,486 (58 %)</td><td class="r">4,145 (69 %)</td><td class="r">5,433 (73 %)</td></tr>
+  </table></div>
+  <p class="small">Si un juez pregunta por “margen”, aclara cuál: el bruto es 80 % y el neto por canal queda entre 58 y 73 %, antes de publicidad y sueldos.</p>
+
+  <h3>Por qué no cobrar $9,000 desde el primer día</h3>
+  <ul>
+    <li>Eres una marca nueva, sin reseñas. Quedar entre 20 y 45 % abajo de Bluelab le da al cliente la razón para arriesgarse contigo.</li>
+    <li>Con el kit Pro a $7,490 ya estás cerca de la competencia. La diferencia se compensa con más sensores, app en español y módulos reemplazables.</li>
+    <li>Sube los precios cuando tengas reseñas, pruebas de campo y varios meses de datos reales. Es más fácil subir un precio que bajarlo sin dañar la marca.</li>
+  </ul>
+
+  <h3>Qué tienes que dar para sostener ese precio</h3>
+  <ul>
+    <li>Garantía de 1 año y soporte por WhatsApp en español.</li>
+    <li>Sonda de pH calibrada de fábrica y kit de calibración incluido en la primera compra.</li>
+    <li>Empaque cuidado, instructivo con fotos y video de instalación de 5 minutos.</li>
+    <li>Un acabado de impresión impecable. A este precio, una pieza con hilos o mal pegada se nota y baja la confianza.</li>
+  </ul>
+</section>
+
+<section id="negocio">
+  <div class="eyebrow">Por qué es buen negocio</div>
+  <h2>Modelo de negocio</h2>
+  <div class="cols">
+    <div class="box"><h3>1. Base + módulos</h3><p>Igual que la impresora y sus cartuchos, o las luces inteligentes que compras de una en una. La estación es la puerta de entrada y los módulos tienen el margen más alto (86–94 %).</p></div>
+    <div class="box"><h3>2. Consumibles</h3><p>Las sondas de pH se desgastan y hay que calibrarlas. Cada cliente compra repuestos cada año sin que tengas que convencerlo otra vez.</p></div>
+    <div class="box"><h3>3. App Pro</h3><p>Lo básico es gratis. Las alertas, las recomendaciones por cultivo y varias estaciones en una cuenta se cobran por suscripción. Es ingreso que se repite cada mes.</p></div>
+    <div class="box"><h3>4. Empresas (futuro)</h3><p>Dosificación automática, varias estaciones por invernadero, instalación y soporte con contrato anual.</p></div>
+  </div>
+
+  <h3>Valor de un cliente en 2 años (ilustrativo)</h3>
+  <div class="tablebox"><table>
+    <tr><th>Fuente</th><th class="r">Ganancia MXN</th></tr>
+    <tr><td>Kit completo (Mercado Libre)</td><td class="r">3,486</td></tr>
+    <tr><td>Un módulo extra (luz o temperatura ambiente)</td><td class="r">540</td></tr>
+    <tr><td>Dos sondas de pH de repuesto</td><td class="r">722</td></tr>
+    <tr><td>Dos kits de calibración</td><td class="r">392</td></tr>
+    <tr><td>App Pro (si 1 de cada 5 la contrata)</td><td class="r">396</td></tr>
+    <tr class="total"><td>Total por cliente</td><td class="r">~5,540</td></tr>
+  </table></div>
+  <p>Un producto más caro cuesta más convencer: calcula $600–1,000 en anuncios por cliente. Aun así, cada cliente deja de 5 a 9 veces lo que costó traerlo. Los inversionistas buscan que esa relación sea mayor a 3.</p>
+
+  <h3>Cómo lo vas a vender</h3>
+  <ol>
+    <li><strong>Preventa</strong> con página propia y video de demostración. Valida demanda antes de comprar el lote; 10 apartados con anticipo ya es una buena prueba.</li>
+    <li><strong>Contenido</strong> en TikTok, Reels y YouTube: el antes y después de un cultivo con la gráfica de pH de la app. Es lo que más barato te trae clientes.</li>
+    <li><strong>Mercado Libre y Amazon</strong> para dar confianza y alcance, aunque dejen menos margen.</li>
+    <li><strong>Alianzas</strong> con tiendas de hidroponía y vendedores de torres y NFT. Como no compites con ellos, te pueden revender como complemento con 20–30 % de comisión.</li>
+    <li><strong>Escuelas</strong> con paquetes didácticos y precio por volumen.</li>
+    <li><strong>Ferias</strong> agrícolas y de tecnología con demo en vivo.</li>
+  </ol>
+
+  <h3>Costos fijos y punto de equilibrio</h3>
+  <div class="tablebox"><table>
+    <tr><th>Gasto mensual</th><th class="r">MXN</th></tr>
+    <tr><td>Servidor (VPS) y dominio</td><td class="r">350</td></tr>
+    <tr><td>Publicidad</td><td class="r">2,500</td></tr>
+    <tr><td>Varios (empaques extra, herramientas, papelería)</td><td class="r">400</td></tr>
+    <tr class="total"><td>Total</td><td class="r">3,250</td></tr>
+  </table></div>
+  <p>3,250 ÷ 3,486 por kit = 0.93, así que <strong>con 1 kit al mes cubres los costos fijos</strong>. Esto no incluye tu sueldo; si un juez lo pregunta, dilo así.</p>
+</section>
+
+<section id="simulador">
+  <div class="eyebrow">Para ensayar números</div>
+  <h2>Simulador de ganancias</h2>
+  <div class="box">
+    <div class="calc">
+      <div><label for="kits">Kits completos al mes</label><input id="kits" type="number" min="0" max="500" value="10"></div>
+      <div><label for="precio">Precio del kit (MXN)</label><input id="precio" type="number" min="0" step="10" value="5990"></div>
+      <div><label for="costo">Costo del kit</label><select id="costo"><option value="1205">Mayoreo · 1,205</option><option value="2185">Menudeo · 2,185</option></select></div>
+      <div><label for="canal">Canal</label><select id="canal"><option value="0.15">Mercado Libre (15 %)</option><option value="0.04">Venta directa (4 %)</option></select></div>
+      <div><label for="mods">Módulos extra por cada 10 kits</label><input id="mods" type="number" min="0" max="50" value="3"></div>
+    </div>
+    <div class="out" aria-live="polite">
+      <div><b id="o-ing">—</b><span>Ingresos al mes</span></div>
+      <div><b id="o-gan">—</b><span>Ganancia antes de fijos</span></div>
+      <div><b id="o-net">—</b><span>Después de $3,250 de fijos</span></div>
+      <div><b id="o-anio">—</b><span>Ganancia al año</span></div>
+    </div>
+    <p class="small" style="margin-top:12px">Cada módulo extra suma $690 de venta y unos $540 de ganancia. Incluye envío de $160 y 4 % de garantía por kit.</p>
+  </div>
+</section>
+
+<section id="inversion">
+  <div class="eyebrow">Qué pides</div>
+  <h2>La petición: $80,000 por el 10 %</h2>
+  <p>Eso valora a HydroMate en $800,000. Es una propuesta de partida; ajústala a las reglas del evento. Si los jueces no invierten dinero real, presenta esta sección como “lo que necesitamos para arrancar”.</p>
+  <div class="tablebox"><table>
+    <tr><th>Uso del dinero</th><th class="r">MXN</th></tr>
+    <tr><td>Lote de 50 kits completos a precio de mayoreo</td><td class="r">60,250</td></tr>
+    <tr><td>Segunda impresora 3D (duplica la capacidad a ~40 kits al mes)</td><td class="r">7,000</td></tr>
+    <tr><td>Diseño y fabricación de la PCB propia, con pruebas</td><td class="r">5,000</td></tr>
+    <tr><td>Lanzamiento: contenido y 2 meses de anuncios</td><td class="r">5,000</td></tr>
+    <tr><td>Pruebas de campo, calibración y reserva</td><td class="r">2,750</td></tr>
+    <tr class="total"><td>Total</td><td class="r">80,000</td></tr>
+  </table></div>
+  <p>Vender esos 50 kits genera unos <strong>$299,500</strong> en ventas y entre $174,000 y $207,000 de ganancia según el canal. El primer lote recupera la inversión más de dos veces. Con estos números podrías pedir menos porcentaje (por ejemplo 8 %, que valora la empresa en $1 M).</p>
+  <p><strong>Por qué el juez debería entrar:</strong> margen alto, ingreso que se repite (sondas y app), mercado que crece a dos dígitos, producto que ya funciona con datos reales y un equipo que construyó todo: firmware, servidor cifrado, app y diseño 3D.</p>
+</section>
+
+<section id="preguntas">
+  <div class="eyebrow">Prepárate</div>
+  <h2>Preguntas probables de los jueces</h2>
+  <details><summary>¿Ya vendiste alguno?</summary><p>“Todavía no. Tenemos un prototipo que funciona con sensores reales en agua, enviando datos cifrados a la app. Con la inversión abrimos preventa: la meta son 10 apartados en el primer mes.” Si consigues apartados o una lista de interesados antes del evento, menciónalo; es lo que más les importa.</p></details>
+  <details><summary>¿Qué evita que alguien lo copie?</summary><p>“Copiar los sensores es fácil; copiar todo el ecosistema no: la estación, los cartuchos con conector sellado, el servidor y la app trabajan juntos. Además podemos registrar el diseño industrial ante el IMPI, y nuestra ventaja es la velocidad y la comunidad.”</p></details>
+  <details><summary>¿Por qué no compro los sensores en AliExpress y lo armo yo?</summary><p>“Si sabes electrónica, puedes. La mayoría no sabe y no quiere soldar junto al agua. Nosotros te damos algo que se enchufa, está sellado, tiene app en español y garantía.”</p></details>
+  <details><summary>¿Qué tan preciso es un sensor de pH barato?</summary><p>“Con calibración de dos puntos (pH 4 y 7) es suficiente para hidroponía, donde el rango aceptable es de 5.5 a 6.5. Para profesionales podemos ofrecer un módulo de pH premium con sonda industrial, en el mismo conector.”</p></details>
+  <details><summary>¿Cuánto te cuesta conseguir un cliente?</summary><p>“Estimamos $600–1,000 con anuncios. Por eso la estrategia principal es contenido orgánico y alianzas con tiendas, que bajan ese costo. Cada cliente deja unos $5,500 en dos años.”</p></details>
+  <details><summary>¿Y si se cae el internet o el servidor?</summary><p>“La estación reintenta el envío y confirma cuando el servidor recibe cada dato, eso ya está probado. Las protecciones como apagar la bomba con nivel bajo están diseñadas para correr dentro de la estación, sin depender de internet.”</p></details>
+  <details><summary>¿Es seguro tener 24 V y agua juntos?</summary><p>“La fuente va en una cámara separada y la electrónica en otra cámara sellada con junta. Los conectores son IP67, hay fusible y diodos de protección para la bomba; probamos en simulación cómo se comporta con y sin ese diodo.”</p></details>
+  <details><summary>¿Cómo escalas si se vuelve popular?</summary><p>“Primero con más impresoras 3D: cada una produce unos 20 kits al mes. Arriba de 300–500 al año pasamos los cartuchos a inyección de plástico, y la PCB propia se arma en fábrica.”</p></details>
+  <details><summary>¿Por qué tú?</summary><p>“Porque ya construí todo el sistema de punta a punta: firmware del ESP32, servidor con MQTT cifrado, base de datos, app Android nativa y un diseño 3D paramétrico que se ajusta solo. No dependo de nadie para mejorar el producto.”</p></details>
+  <details><summary>¿Por qué cobras $5,990 si te cuesta $1,200?</summary><p>“Porque el precio lo fija lo que resuelve, no la lista de piezas. Incluye la app, el servidor, el diseño, la calibración, la garantía y el soporte. Y aun así cuesta 35 % menos que un monitor importado que mide menos cosas.”</p></details>
+  <details><summary>¿Por qué vale $800,000 si no has vendido?</summary><p>“Por el producto que ya funciona, el margen de 80 % y el plan para recuperar la inversión dos veces con el primer lote. Estamos abiertos a negociar el porcentaje si el juez aporta canales de venta o contactos.”</p></details>
+</section>
+
+<section id="cuidado">
+  <div class="eyebrow">Credibilidad</div>
+  <h2>Qué no debes afirmar</h2>
+  <div class="note">
+    <p><strong>Si un juez descubre una exageración, pierdes todo lo demás.</strong> Estas son las líneas que tu propio repositorio marca como pendientes:</p>
+    <ul>
+      <li>Las piezas 3D están <strong>diseñadas y verificadas en CAD, pero no impresas ni probadas</strong>. Di “diseño listo para imprimir”. Si alcanzas a imprimir la estación antes del evento, cambia esta frase.</li>
+      <li>Las <strong>alertas al celular, el alta por Bluetooth, los perfiles por cultivo y el control de bomba y dosis</strong> están diseñados, no implementados. Preséntalos como la siguiente versión.</li>
+      <li>El conector es IP67; <strong>la caja no tiene prueba de hermeticidad</strong>. Di “conectores sellados”, no “equipo IP67”.</li>
+      <li>El pH usa constantes de calibración históricas, sin una calibración nueva acreditada.</li>
+      <li>Los costos de mayoreo y los tiempos de impresión son <strong>estimaciones</strong>. Las cifras de mercado vienen de consultoras con rangos amplios.</li>
+    </ul>
+    <p>Lo que <strong>sí</strong> puedes afirmar con evidencia: ESP32 físico con temperatura, pH, luz, flotador y TDS reales; telemetría cifrada con reintentos y confirmación; historial en la app Android; servidor en producción.</p>
+  </div>
+</section>
+
+<section id="marca">
+  <div class="eyebrow">Identidad</div>
+  <h2>Identidad de marca</h2>
+  <div class="cols">
+    <div class="box"><h3>El nombre</h3><p><strong>Hydro</strong> (agua) + <strong>mate</strong> (compañero, en inglés). HydroMate es el compañero que cuida tu cultivo cuando tú no estás.</p></div>
+    <div class="box"><h3>Propósito</h3><p>Que cualquier persona pueda cultivar sus alimentos sin tierra y sin adivinar.</p></div>
+    <div class="box"><h3>Misión</h3><p>Hacer accesible el monitoreo y la automatización de cultivos hidropónicos con electrónica modular, reparable y hecha en México.</p></div>
+    <div class="box"><h3>Visión</h3><p>Ser el cerebro estándar de los cultivos hidropónicos en Latinoamérica, del balcón al invernadero.</p></div>
+  </div>
+
+  <h3>Valores</h3>
+  <ul>
+    <li><strong>Claridad:</strong> datos que se entienden a la primera.</li>
+    <li><strong>Modularidad:</strong> el equipo crece contigo, pieza por pieza.</li>
+    <li><strong>Reparabilidad:</strong> sin pegamento; lo que se rompe se cambia, no se tira.</li>
+    <li><strong>Cuidado del agua:</strong> cada gota cuenta.</li>
+    <li><strong>Honestidad técnica:</strong> nunca mostramos datos inventados. Si un sensor falla, la app lo dice.</li>
+  </ul>
+
+  <h3>Personalidad y tono</h3>
+  <p>Como un amigo agrónomo que sabe de tecnología: cercano, claro, optimista y preciso. Tutea, usa frases cortas y números concretos.</p>
+  <div class="tablebox"><table>
+    <tr><th>Así sí</th><th>Así no</th></tr>
+    <tr><td>“Tu pH está en 6.1. Todo bien.”</td><td>“Potencial de hidrógeno dentro de los parámetros establecidos.”</td></tr>
+    <tr><td>“Al depósito le queda poca agua. Rellénalo hoy.”</td><td>“Alerta crítica: sensor de nivel en estado LOW.”</td></tr>
+    <tr><td>“Enchufa el cartucho hasta oír el clic.”</td><td>“Inserte el conector macho en el receptáculo correspondiente.”</td></tr>
+  </table></div>
+
+  <h3>Lemas para elegir</h3>
+  <ul>
+    <li><strong>Tu cultivo, siempre en su punto.</strong> (el recomendado; es el que cierra el guion)</li>
+    <li>Cultiva sin adivinar.</li>
+    <li>Enchufa. Mide. Cosecha.</li>
+    <li>El cerebro de tu huerto.</li>
+  </ul>
+
+  <h3>Paleta de color</h3>
+  <div class="swatches">
+    <div class="sw"><div style="background:#2F7D4E"></div><p><strong>Verde Hoja</strong><br><code>#2F7D4E</code> · principal</p></div>
+    <div class="sw"><div style="background:#1F86C1"></div><p><strong>Azul Agua</strong><br><code>#1F86C1</code> · datos y enlaces</p></div>
+    <div class="sw"><div style="background:#B8E07A"></div><p><strong>Brote</strong><br><code>#B8E07A</code> · acento y estados “bien”</p></div>
+    <div class="sw"><div style="background:#1E2B2F"></div><p><strong>Raíz</strong><br><code>#1E2B2F</code> · texto y fondo oscuro</p></div>
+    <div class="sw"><div style="background:#EEF3F1"></div><p><strong>Niebla</strong><br><code>#EEF3F1</code> · fondos claros</p></div>
+  </div>
+
+  <h3>Tipografía</h3>
+  <p><span style="font-family:var(--display);font-weight:600">Sora</span> para títulos y logotipo (geométrica y amable), <span style="font-family:var(--body);font-weight:700">Nunito Sans</span> para texto, y <span class="num">JetBrains Mono</span> para lecturas de sensores en la app. Las tres son gratuitas en Google Fonts; esta misma página las usa.</p>
+
+  <h3>Ideas para el logo (las trabajamos después)</h3>
+  <div class="logo-ideas">
+    <div class="box">
+      <svg viewBox="0 0 72 72" aria-hidden="true"><path d="M36 6 C54 22 60 36 60 46 A24 24 0 0 1 12 46 C12 36 18 22 36 6 Z" fill="#2F7D4E"/><path d="M36 20 V58" stroke="#EEF3F1" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M36 36 L46 30" stroke="#EEF3F1" stroke-width="3" stroke-linecap="round" fill="none"/><circle cx="47" cy="29" r="3.5" fill="#B8E07A"/></svg>
+      <h3 style="margin-top:0">A · Hoja-gota (recomendada)</h3>
+      <p class="small">Una gota que también es hoja. La nervadura central es una pista de circuito que termina en un nodo, el sensor. Además, tu estación ya se llama “Hoja” y tiene esa silueta: el producto y el logo cuentan la misma historia.</p>
+    </div>
+    <div class="box">
+      <svg viewBox="0 0 72 72" aria-hidden="true"><path d="M36 6 C54 22 60 36 60 46 A24 24 0 0 1 36 70 Z" fill="#1F86C1"/><path d="M36 6 C18 22 12 36 12 46 A24 24 0 0 0 36 70 Z" fill="#2F7D4E"/><rect x="33" y="30" width="6" height="40" fill="#EEF3F1"/><rect x="12" y="44" width="48" height="4" fill="#EEF3F1"/></svg>
+      <h3 style="margin-top:0">B · Módulos</h3>
+      <p class="small">La misma silueta dividida en piezas que encajan, como los cartuchos. Comunica la modularidad, pero se lee menos a tamaño pequeño.</p>
+    </div>
+    <div class="box">
+      <svg viewBox="0 0 72 72" aria-hidden="true"><path d="M36 6 C54 22 60 36 60 46 A24 24 0 0 1 12 46 C12 36 18 22 36 6 Z" fill="none" stroke="#2F7D4E" stroke-width="4"/><path d="M16 46 H26 L31 34 L38 56 L43 42 H56" fill="none" stroke="#1F86C1" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/></svg>
+      <h3 style="margin-top:0">C · Pulso</h3>
+      <p class="small">Contorno de gota con una línea de lectura en su interior: dice “monitoreo” enseguida, aunque es un recurso más visto en tecnología de salud.</p>
+    </div>
+  </div>
+  <p class="small">Son bocetos de dirección, no logos finales.</p>
+</section>
+
+<section id="fuentes">
+  <div class="eyebrow">De dónde salen los números</div>
+  <h2>Fuentes y supuestos</h2>
+  <ul>
+    <li>Mercado México: <a href="https://www.imarcgroup.com/report/es/mexico-hydroponics-market" target="_blank" rel="noopener">IMARC, hidroponía en México</a> · <a href="https://www.marketsandmarkets.com/Market-Reports/geography/home-hydroponics-market/Mexico" target="_blank" rel="noopener">MarketsandMarkets, hidroponía doméstica en México</a> · <a href="https://www.informesdeexpertos.com/informes/mercado-de-hidroponia-en-mexico" target="_blank" rel="noopener">Informes de Expertos</a> (estimado más bajo).</li>
+    <li>Productores pequeños y agricultura protegida: <a href="https://ageconsearch.umn.edu/record/352290/files/Perez4.pdf" target="_blank" rel="noopener">AgEcon Search</a> · <a href="https://www.greentech.nl/press-releases/americas/greentech-americas-2020-prensentara-por-primera-vez-en-mexico" target="_blank" rel="noopener">GreenTech Americas con datos del SIAP</a>.</li>
+    <li>Agua y pH: <a href="https://www.iberdrola.com/sostenibilidad/que-es-hidroponia-y-ventajas" target="_blank" rel="noopener">Iberdrola</a> · <a href="https://atlas-scientific.com/blog/hydroponics-vs-traditional-farming/" target="_blank" rel="noopener">Atlas Scientific</a> · <a href="https://ebuah.uah.es/dspace/handle/10017/45810" target="_blank" rel="noopener">Universidad de Alcalá</a>.</li>
+    <li>Competencia: <a href="https://bluelab.com/bluelab-guardian-monitor-wi-fi" target="_blank" rel="noopener">Bluelab Guardian Wi‑Fi</a> · <a href="https://www.sylvane.com/collections/climate-controllers-monitors/products/bluelab-guardian-monitor" target="_blank" rel="noopener">Sylvane</a> · <a href="https://trimleaf.com/products/bluelab-ph-controller-wifi-auto-dose-ph" target="_blank" rel="noopener">Bluelab pH Controller</a> · <a href="https://www.htgsupply.com/product-category/controllers-meters/" target="_blank" rel="noopener">HTG Supply (TrolMaster Aqua‑X)</a>.</li>
+    <li>Precios de componentes: <a href="https://www.cyberpuerta.mx/Impresion-y-Copiado/Consumibles-para-Impresoras/Bobinas-de-Filamento/Creality-Bobina-de-Filamento-PETG-1-75mm-1Kg-Blanco.html" target="_blank" rel="noopener">PETG Creality en Cyberpuerta</a> · <a href="https://www.ebay.com/itm/314723075199" target="_blank" rel="noopener">ESP32 por lote</a> · <a href="https://ichome.com/product-detail/dfrobot/sen0244" target="_blank" rel="noopener">sensor TDS SEN0244</a>.</li>
+    <li>Proyecto: compras reales en <code>Documentos PDC/T5_anexos/entrega-2026-10-21/presupuesto-actualizado.json</code>; masas de piezas en <code>cad/out/REPORT.md</code>; estado del software en <code>docs/STATUS.md</code> y <code>docs/PROJECT_CONTEXT.md</code>.</li>
+  </ul>
+  <p class="small">Supuestos: 18.5 MXN por dólar; comisión de Mercado Libre ~15 %; envío $160; garantía 4 %; costos fijos $3,250 al mes sin sueldo. Los precios de mayoreo son estimaciones para lotes de 25–50 piezas. Cotiza antes de comprar.</p>
+</section>
+</main>
+</div>
+
+<script>
+(function(){
+  var f = function(n){ return '$' + Math.round(n).toLocaleString('es-MX'); };
+  function calc(){
+    var k = Math.max(0, +document.getElementById('kits').value || 0);
+    var p = Math.max(0, +document.getElementById('precio').value || 0);
+    var c = +document.getElementById('costo').value;
+    var fee = +document.getElementById('canal').value;
+    var m = Math.max(0, +document.getElementById('mods').value || 0) * k / 10;
+    var perKit = p - p*fee - 160 - p*0.04 - c;
+    var ing = k*p + m*690;
+    var gan = k*perKit + m*540;
+    var net = gan - 3250;
+    document.getElementById('o-ing').textContent = f(ing);
+    document.getElementById('o-gan').textContent = f(gan);
+    document.getElementById('o-net').textContent = f(net);
+    document.getElementById('o-anio').textContent = f(net*12);
+  }
+  ['kits','precio','costo','canal','mods'].forEach(function(id){
+    var el = document.getElementById(id);
+    el.addEventListener('input', calc); el.addEventListener('change', calc);
+  });
+  calc();
+})();
+</script>
