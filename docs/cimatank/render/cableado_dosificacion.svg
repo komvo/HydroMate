@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1700 940" font-family="Arial, sans-serif">
+<rect width="1700" height="940" fill="#FFFFFF"/>
+<text x="40" y="58" font-size="34" font-weight="bold" fill="#14301F">Cableado de la dosificación</text>
+<text x="40" y="94" font-size="20" fill="#5A6F69">Un solo cable Ethernet (8 hilos) de las tomas DOSIS y LUZ de la estación hasta los cuatro servos SG90</text>
+<rect x="40" y="170" width="260" height="110" rx="12" fill="#2E7D4F" stroke="#14301F" stroke-width="2"/>
+<text x="170.0" y="202" text-anchor="middle" font-size="22" font-weight="bold" fill="#FFFFFF">Bus de tierra</text>
+<text x="170.0" y="226" text-anchor="middle" font-size="16" fill="#E6EEE9">GND común</text>
+<rect x="40" y="310" width="260" height="110" rx="12" fill="#2F5FA7" stroke="#14301F" stroke-width="2"/>
+<text x="170.0" y="342" text-anchor="middle" font-size="22" font-weight="bold" fill="#FFFFFF">XL4015 #2</text>
+<text x="170.0" y="366" text-anchor="middle" font-size="16" fill="#E6EEE9">salida 5–6 V</text>
+<rect x="40" y="450" width="260" height="330" rx="12" fill="#1E3A5F" stroke="#14301F" stroke-width="2"/>
+<text x="170.0" y="482" text-anchor="middle" font-size="22" font-weight="bold" fill="#FFFFFF">ESP32 DevKit</text>
+<text x="170.0" y="506" text-anchor="middle" font-size="16" fill="#E6EEE9">señales PWM 3.3 V</text>
+<circle cx="300" cy="240" r="7" fill="#F2B33D"/>
+<text x="285" y="246" text-anchor="end" font-size="19" fill="#FFFFFF">GND</text>
+<circle cx="300" cy="380" r="7" fill="#F2B33D"/>
+<text x="285" y="386" text-anchor="end" font-size="19" fill="#FFFFFF">OUT +</text>
+<circle cx="300" cy="520" r="7" fill="#F2B33D"/>
+<text x="285" y="526" text-anchor="end" font-size="19" fill="#FFFFFF">GPIO13</text>
+<circle cx="300" cy="580" r="7" fill="#F2B33D"/>
+<text x="285" y="586" text-anchor="end" font-size="19" fill="#FFFFFF">GPIO26</text>
+<circle cx="300" cy="680" r="7" fill="#F2B33D"/>
+<text x="285" y="686" text-anchor="end" font-size="19" fill="#FFFFFF">GPIO18</text>
+<circle cx="300" cy="740" r="7" fill="#F2B33D"/>
+<text x="285" y="746" text-anchor="end" font-size="19" fill="#FFFFFF">GPIO19</text>
+<rect x="560" y="200" width="170" height="410" rx="12" fill="#3C4A44" stroke="#14301F" stroke-width="2"/>
+<text x="645" y="185" text-anchor="middle" font-size="22" font-weight="bold" fill="#14301F">DOSIS · Superseal 4 vías</text>
+<rect x="560" y="620" width="170" height="160" rx="12" fill="#3C4A44" stroke="#14301F" stroke-width="2"/>
+<text x="645" y="810" text-anchor="middle" font-size="22" font-weight="bold" fill="#14301F">LUZ · Superseal 3 vías</text>
+<circle cx="560" cy="240" r="7" fill="#FFFFFF" stroke="#14301F" stroke-width="2"/>
+<circle cx="730" cy="240" r="7" fill="#FFFFFF" stroke="#14301F" stroke-width="2"/>
+<text x="645" y="246" text-anchor="middle" font-size="18" fill="#FFFFFF">pin 1</text>
+<circle cx="560" cy="380" r="7" fill="#FFFFFF" stroke="#14301F" stroke-width="2"/>
+<circle cx="730" cy="380" r="7" fill="#FFFFFF" stroke="#14301F" stroke-width="2"/>
+<text x="645" y="386" text-anchor="middle" font-size="18" fill="#FFFFFF">pin 2</text>
+<circle cx="560" cy="520" r="7" fill="#FFFFFF" stroke="#14301F" stroke-width="2"/>
+<circle cx="730" cy="520" r="7" fill="#FFFFFF" stroke="#14301F" stroke-width="2"/>
+<text x="645" y="526" text-anchor="middle" font-size="18" fill="#FFFFFF">pin 3</text>
+<circle cx="560" cy="580" r="7" fill="#FFFFFF" stroke="#14301F" stroke-width="2"/>
+<circle cx="730" cy="580" r="7" fill="#FFFFFF" stroke="#14301F" stroke-width="2"/>
+<text x="645" y="586" text-anchor="middle" font-size="18" fill="#FFFFFF">pin 4</text>
+<circle cx="560" cy="640" r="7" fill="#FFFFFF" stroke="#14301F" stroke-width="2"/>
+<circle cx="730" cy="640" r="7" fill="#FFFFFF" stroke="#14301F" stroke-width="2"/>
+<text x="645" y="646" text-anchor="middle" font-size="18" fill="#FFFFFF">pin 1 · libre</text>
+<circle cx="560" cy="680" r="7" fill="#FFFFFF" stroke="#14301F" stroke-width="2"/>
+<circle cx="730" cy="680" r="7" fill="#FFFFFF" stroke="#14301F" stroke-width="2"/>
+<text x="645" y="686" text-anchor="middle" font-size="18" fill="#FFFFFF">pin 2</text>
+<circle cx="560" cy="740" r="7" fill="#FFFFFF" stroke="#14301F" stroke-width="2"/>
+<circle cx="730" cy="740" r="7" fill="#FFFFFF" stroke="#14301F" stroke-width="2"/>
+<text x="645" y="746" text-anchor="middle" font-size="18" fill="#FFFFFF">pin 3</text>
+<rect x="900" y="140" width="300" height="640" rx="12" fill="#3B6EA8" stroke="#14301F" stroke-width="2"/>
+<text x="1050.0" y="172" text-anchor="middle" font-size="22" font-weight="bold" fill="#FFFFFF">Cable Ethernet</text>
+<text x="1050.0" y="196" text-anchor="middle" font-size="16" fill="#E6EEE9">T568B · 24 AWG</text>
+<rect x="920" y="217" width="260" height="26" rx="13" fill="#F6B26B" stroke="#14301F" stroke-width="1"/>
+<rect x="920" y="226" width="260" height="8" fill="#FFFFFF" opacity="0.65"/>
+<text x="1050" y="236" text-anchor="middle" font-size="16" font-weight="bold" fill="#14301F">naranja/blanco · Señal A</text>
+<path d="M300 520 C 430 520, 430 520, 560 520" fill="none" stroke="#F6B26B" stroke-width="5"/>
+<path d="M730 520 C 820 520, 820 230, 920 230" fill="none" stroke="#F6B26B" stroke-width="5"/>
+<rect x="920" y="283" width="260" height="26" rx="13" fill="#E67E22" stroke="#14301F" stroke-width="1"/>
+<text x="1050" y="302" text-anchor="middle" font-size="16" font-weight="bold" fill="#14301F">naranja · GND</text>
+<path d="M300 240 C 430 240, 430 240, 560 240" fill="none" stroke="#E67E22" stroke-width="5"/>
+<path d="M730 240 C 820 240, 820 296, 920 296" fill="none" stroke="#E67E22" stroke-width="5"/>
+<rect x="920" y="349" width="260" height="26" rx="13" fill="#A9D18E" stroke="#14301F" stroke-width="1"/>
+<rect x="920" y="358" width="260" height="8" fill="#FFFFFF" opacity="0.65"/>
+<text x="1050" y="368" text-anchor="middle" font-size="16" font-weight="bold" fill="#14301F">verde/blanco · Señal B</text>
+<path d="M300 580 C 430 580, 430 580, 560 580" fill="none" stroke="#A9D18E" stroke-width="5"/>
+<path d="M730 580 C 820 580, 820 362, 920 362" fill="none" stroke="#A9D18E" stroke-width="5"/>
+<rect x="920" y="415" width="260" height="26" rx="13" fill="#2E6FD8" stroke="#14301F" stroke-width="1"/>
+<text x="1050" y="434" text-anchor="middle" font-size="16" font-weight="bold" fill="#14301F">azul · +5 V servos</text>
+<path d="M300 380 C 430 380, 430 380, 560 380" fill="none" stroke="#2E6FD8" stroke-width="5"/>
+<path d="M730 380 C 820 380, 820 428, 920 428" fill="none" stroke="#2E6FD8" stroke-width="5"/>
+<rect x="920" y="481" width="260" height="26" rx="13" fill="#9DBCEB" stroke="#14301F" stroke-width="1"/>
+<rect x="920" y="490" width="260" height="8" fill="#FFFFFF" opacity="0.65"/>
+<text x="1050" y="500" text-anchor="middle" font-size="16" font-weight="bold" fill="#14301F">azul/blanco · +5 V servos</text>
+<path d="M300 380 C 430 380, 430 380, 560 380" fill="none" stroke="#9DBCEB" stroke-width="5"/>
+<path d="M730 380 C 820 380, 820 494, 920 494" fill="none" stroke="#9DBCEB" stroke-width="5"/>
+<rect x="920" y="547" width="260" height="26" rx="13" fill="#2E8B57" stroke="#14301F" stroke-width="1"/>
+<text x="1050" y="566" text-anchor="middle" font-size="16" font-weight="bold" fill="#14301F">verde · GND</text>
+<path d="M300 240 C 430 240, 430 240, 560 240" fill="none" stroke="#2E8B57" stroke-width="5"/>
+<path d="M730 240 C 820 240, 820 560, 920 560" fill="none" stroke="#2E8B57" stroke-width="5"/>
+<rect x="920" y="613" width="260" height="26" rx="13" fill="#C9A27E" stroke="#14301F" stroke-width="1"/>
+<rect x="920" y="622" width="260" height="8" fill="#FFFFFF" opacity="0.65"/>
+<text x="1050" y="632" text-anchor="middle" font-size="16" font-weight="bold" fill="#14301F">café/blanco · Señal pH Up</text>
+<path d="M300 680 C 430 680, 430 680, 560 680" fill="none" stroke="#C9A27E" stroke-width="5"/>
+<path d="M730 680 C 820 680, 820 626, 920 626" fill="none" stroke="#C9A27E" stroke-width="5"/>
+<rect x="920" y="679" width="260" height="26" rx="13" fill="#7B4B2A" stroke="#14301F" stroke-width="1"/>
+<text x="1050" y="698" text-anchor="middle" font-size="16" font-weight="bold" fill="#14301F">café · Señal pH Down</text>
+<path d="M300 740 C 430 740, 430 740, 560 740" fill="none" stroke="#7B4B2A" stroke-width="5"/>
+<path d="M730 740 C 820 740, 820 692, 920 692" fill="none" stroke="#7B4B2A" stroke-width="5"/>
+<rect x="1400" y="150" width="260" height="120" rx="12" fill="#2C6CB0" stroke="#14301F" stroke-width="2"/>
+<text x="1530.0" y="182" text-anchor="middle" font-size="22" font-weight="bold" fill="#FFFFFF">Servo A</text>
+<text x="1530.0" y="206" text-anchor="middle" font-size="16" fill="#E6EEE9">SG90 · válvula pinch</text>
+<circle cx="1400" cy="180" r="6" fill="#F28C28"/>
+<text x="1412" y="185" font-size="14" fill="#FFFFFF">señal</text>
+<circle cx="1400" cy="210" r="6" fill="#D93A3A"/>
+<text x="1412" y="215" font-size="14" fill="#FFFFFF">+5 V</text>
+<circle cx="1400" cy="240" r="6" fill="#7B4B2A"/>
+<text x="1412" y="245" font-size="14" fill="#FFFFFF">GND</text>
+<rect x="1400" y="310" width="260" height="120" rx="12" fill="#2C6CB0" stroke="#14301F" stroke-width="2"/>
+<text x="1530.0" y="342" text-anchor="middle" font-size="22" font-weight="bold" fill="#FFFFFF">Servo B</text>
+<text x="1530.0" y="366" text-anchor="middle" font-size="16" fill="#E6EEE9">SG90 · válvula pinch</text>
+<circle cx="1400" cy="340" r="6" fill="#F28C28"/>
+<text x="1412" y="345" font-size="14" fill="#FFFFFF">señal</text>
+<circle cx="1400" cy="370" r="6" fill="#D93A3A"/>
+<text x="1412" y="375" font-size="14" fill="#FFFFFF">+5 V</text>
+<circle cx="1400" cy="400" r="6" fill="#7B4B2A"/>
+<text x="1412" y="405" font-size="14" fill="#FFFFFF">GND</text>
+<rect x="1400" y="470" width="260" height="120" rx="12" fill="#2C6CB0" stroke="#14301F" stroke-width="2"/>
+<text x="1530.0" y="502" text-anchor="middle" font-size="22" font-weight="bold" fill="#FFFFFF">Servo pH+</text>
+<text x="1530.0" y="526" text-anchor="middle" font-size="16" fill="#E6EEE9">SG90 · válvula pinch</text>
+<circle cx="1400" cy="500" r="6" fill="#F28C28"/>
+<text x="1412" y="505" font-size="14" fill="#FFFFFF">señal</text>
+<circle cx="1400" cy="530" r="6" fill="#D93A3A"/>
+<text x="1412" y="535" font-size="14" fill="#FFFFFF">+5 V</text>
+<circle cx="1400" cy="560" r="6" fill="#7B4B2A"/>
+<text x="1412" y="565" font-size="14" fill="#FFFFFF">GND</text>
+<rect x="1400" y="630" width="260" height="120" rx="12" fill="#2C6CB0" stroke="#14301F" stroke-width="2"/>
+<text x="1530.0" y="662" text-anchor="middle" font-size="22" font-weight="bold" fill="#FFFFFF">Servo pH-</text>
+<text x="1530.0" y="686" text-anchor="middle" font-size="16" fill="#E6EEE9">SG90 · válvula pinch</text>
+<circle cx="1400" cy="660" r="6" fill="#F28C28"/>
+<text x="1412" y="665" font-size="14" fill="#FFFFFF">señal</text>
+<circle cx="1400" cy="690" r="6" fill="#D93A3A"/>
+<text x="1412" y="695" font-size="14" fill="#FFFFFF">+5 V</text>
+<circle cx="1400" cy="720" r="6" fill="#7B4B2A"/>
+<text x="1412" y="725" font-size="14" fill="#FFFFFF">GND</text>
+<path d="M1180 230 C 1290 230, 1290 180, 1400 180" fill="none" stroke="#F6B26B" stroke-width="5"/>
+<path d="M1180 296 C 1290 296, 1290 240, 1400 240" fill="none" stroke="#E67E22" stroke-width="2.5" opacity="0.8"/>
+<path d="M1180 296 C 1290 296, 1290 400, 1400 400" fill="none" stroke="#E67E22" stroke-width="2.5" opacity="0.8"/>
+<path d="M1180 296 C 1290 296, 1290 560, 1400 560" fill="none" stroke="#E67E22" stroke-width="2.5" opacity="0.8"/>
+<path d="M1180 296 C 1290 296, 1290 720, 1400 720" fill="none" stroke="#E67E22" stroke-width="2.5" opacity="0.8"/>
+<path d="M1180 362 C 1290 362, 1290 340, 1400 340" fill="none" stroke="#A9D18E" stroke-width="5"/>
+<path d="M1180 428 C 1290 428, 1290 210, 1400 210" fill="none" stroke="#2E6FD8" stroke-width="2.5" opacity="0.8"/>
+<path d="M1180 428 C 1290 428, 1290 370, 1400 370" fill="none" stroke="#2E6FD8" stroke-width="2.5" opacity="0.8"/>
+<path d="M1180 428 C 1290 428, 1290 530, 1400 530" fill="none" stroke="#2E6FD8" stroke-width="2.5" opacity="0.8"/>
+<path d="M1180 428 C 1290 428, 1290 690, 1400 690" fill="none" stroke="#2E6FD8" stroke-width="2.5" opacity="0.8"/>
+<path d="M1180 494 C 1290 494, 1290 210, 1400 210" fill="none" stroke="#9DBCEB" stroke-width="2.5" opacity="0.8"/>
+<path d="M1180 494 C 1290 494, 1290 370, 1400 370" fill="none" stroke="#9DBCEB" stroke-width="2.5" opacity="0.8"/>
+<path d="M1180 494 C 1290 494, 1290 530, 1400 530" fill="none" stroke="#9DBCEB" stroke-width="2.5" opacity="0.8"/>
+<path d="M1180 494 C 1290 494, 1290 690, 1400 690" fill="none" stroke="#9DBCEB" stroke-width="2.5" opacity="0.8"/>
+<path d="M1180 560 C 1290 560, 1290 240, 1400 240" fill="none" stroke="#2E8B57" stroke-width="2.5" opacity="0.8"/>
+<path d="M1180 560 C 1290 560, 1290 400, 1400 400" fill="none" stroke="#2E8B57" stroke-width="2.5" opacity="0.8"/>
+<path d="M1180 560 C 1290 560, 1290 560, 1400 560" fill="none" stroke="#2E8B57" stroke-width="2.5" opacity="0.8"/>
+<path d="M1180 560 C 1290 560, 1290 720, 1400 720" fill="none" stroke="#2E8B57" stroke-width="2.5" opacity="0.8"/>
+<path d="M1180 626 C 1290 626, 1290 500, 1400 500" fill="none" stroke="#C9A27E" stroke-width="5"/>
+<path d="M1180 692 C 1290 692, 1290 660, 1400 660" fill="none" stroke="#7B4B2A" stroke-width="5"/>
+<text x="40" y="880" font-size="17" fill="#5A6F69">Dentro del módulo de dosificación el Ethernet se abre bajo un termoencogible: cada señal va a su servo y los pares de 5 V y GND se reparten a los cuatro.</text>
+<text x="40" y="908" font-size="17" fill="#5A6F69">Una válvula se mueve a la vez (firmware), así que el par de 5 V lleva como máximo ~0.7 A. LUZ 1 queda libre.</text>
+</svg>

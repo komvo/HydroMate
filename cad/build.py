@@ -9,7 +9,7 @@ from pathlib import Path
 
 import cadquery as cq
 
-from hydromate_cad import cartridge as K, common as C, layouts, lid_layout, scene, params as P, parts, pods, render, station
+from hydromate_cad import cartridge as K, common as C, dosis, layouts, lid_layout, luces, scene, params as P, parts, pods, render, station
 
 OUT = Path(__file__).parent / "out"
 PETG, TPU = "PETG", "TPU 95A"
@@ -31,7 +31,7 @@ def _plate_pod(pod, hook):
 # nombre: (constructor, material, orientación de impresión)
 PARTS = {
     "station_body": (station.body, PETG, "de pie, piso sobre la cama; sin soportes"),
-    "station_cover": (station.cover, PETG, "cara frontal sobre la cama"),
+    "station_cover": (station.cover, PETG, "cara frontal sobre la cama; el logo de 2 mm se hace con puentes"),
     "station_psu_base": (station.psu_base, PETG, "piso sobre la cama"),
     "station_gasket": (station.gasket, TPU, "plana"),
     "station_screw_cap": (station.screw_cap, TPU, "imprimir 5"),
@@ -39,6 +39,13 @@ PARTS = {
     "station_mount": (_plate_station, PETG, "cara trasera sobre la cama"),
     "station_clamp_floor": (station.clamp_floor, PETG, "plana"),
     "station_clamp_side": (station.clamp_side, PETG, "plana; imprimir 2"),
+    "dose_base": (dosis.base, PETG, "plana, paneles hacia arriba; se atornilla a la tapa del depósito"),
+    "dose_shelf": (dosis.shelf, PETG, "placa sobre la cama"),
+    "dose_bottle": (dosis.bottle, PETG, "boca abajo, sin soportes; sin relleno, 6 perímetros, 245–250 °C; imprimir 4"),
+    "dose_bottle_lid": (dosis.bottle_lid, PETG, "plana; imprimir 4"),
+    "light_ring": (lambda: cq.Workplane().add(luces.ring().rotate(cq.Vector(), cq.Vector(0, 0, 1), -110)), PETG,
+                   "plana, casquillos hacia arriba, caja hacia una esquina de la cama; 7 insertos M3"),
+    "light_ring_lid": (lambda: cq.Workplane().add(luces.lid()), PETG, "labio hacia arriba"),
     "dock_sleeve_2": (lambda: C.dock_sleeve(2, P.WALL), TPU, "labio sobre la cama"),
     "dock_sleeve_3": (lambda: C.dock_sleeve(3, P.WALL), TPU, "labio sobre la cama"),
     "dock_sleeve_4": (lambda: C.dock_sleeve(4, P.WALL), TPU, "labio sobre la cama"),

@@ -44,11 +44,12 @@ DOVE_W_ROOT, DOVE_W_TIP, DOVE_H = 14.0, 20.0, 5.0
 COMP = {
     # Fuente medida 28/10 (aprox.): largo x ancho x espesor.
     "psu":     ((197.0, 130.0, 40.0), "CONF"),
-    "esp32":   ((51.5, 28.3, 13.0), "REF"),    # DevKit V1 30 pines; alto con pines
+    # Medidas 02/11 (aprox.): ESP32 con pines recortados, solo los que se usan.
+    "esp32":   ((51.0, 23.0, 11.0), "CONF"),
     "ads1115": ((28.3, 17.8, 8.0), "REF"),
-    "xl4015":  ((62.0, 26.3, 16.0), "REF"),    # envolvente de variantes 51–62 mm
-    "d4184":   ((34.0, 17.0, 12.0), "REF"),    # 15 A/400 W doble MOSFET
-    "bus":     ((32.0, 28.0, 16.0), "REF"),    # 2x WAGO 221-415 / portafusible
+    "xl4015":  ((51.0, 21.0, 17.0), "CONF"),
+    "d4184":   ((30.0, 18.0, 12.0), "CONF"),   # módulo doble MOSFET (Noyito)
+    "bus":     ((30.0, 37.0, 8.0), "CONF"),    # 2 conectores tipo WAGO de 5 (30x18x8) lado a lado
     # Medidas 28/10: pH 42x33, alto total 16 con BNC;
     # TDS 42x32, conectores de 5 mm de alto.
     "ph4502c": ((42.0, 33.0, 16.0), "CONF"),

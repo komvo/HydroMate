@@ -9,15 +9,16 @@ Armado paso a paso: [ARMADO_3D](ARMADO_3D.md).
 
 | Módulo | Piezas (`cad/out/stl`) | Función |
 |---|---|---|
-| STATION-01 "Hoja" | `station_body`, `station_psu_base`, `station_cover`, `station_gasket`, `station_screw_cap` (×5), `station_light_pipe`, `station_mount` | Fuente de 24 V y electrónica (ESP32, ADS1115, XL4015, 3× D4184, bus) en una sola estación con dos cámaras; todas las entradas y salidas |
+| STATION-01 "Hoja" | `station_body`, `station_psu_base`, `station_cover`, `station_gasket`, `station_screw_cap` (×5), `station_light_pipe`, `station_mount` | Fuente de 24 V y electrónica (ESP32, ADS1115, 2× XL4015, 3× MOSFET doble, bus de 2 WAGO) en una sola estación con dos cámaras; todas las entradas y salidas |
 | Cartucho pH | `cart_ph_*`, `cart_ph_split_grommet`, `collar_ph`, `grommet_ph` | Placa PH-4502C adentro y macho fijo arriba: se enchufa desde abajo en la toma "pH" de la estación; la sonda entra por su frente |
 | Cartucho TDS | `cart_tds_*`, `collar_tds`, `grommet_tds` | Placa TDS adentro; se enchufa en la toma "TDS" |
 | Cartucho temperatura del agua | `cart_temp_*`, `collar_temp`, `grommet_temp` | Adaptador DS18B20 adentro; se enchufa en la toma "T AG" |
 | LEVEL-01 nivel | — (sin pieza impresa) | Flotador horizontal montado directo en la pared frontal con su empaque y tuerca (barreno con la herramienta que trae), a ~7.5 cm del fondo, junto a la estación; el cable va directo a la entrada NIV |
+| LIGHT-02 anillo | `light_ring`, `light_ring_lid` | Abrazadera partida en lo alto de la torre: 4 casquillos para los brazos de la lámpara, ranura interior de cables y caja de control con tapa para las placas del clip (D72, D73) |
 | LIGHT-01 luces | `light_pod_*` | Cápsula pequeña para la interfaz del botón de la lámpara (PCB por medir) |
 | TEMP-A exterior | — (usar modelo descargado) | DS18B20 Solar Shield V2 (Thingiverse 2553127, CC BY): `Base_front/Rear`, `Cap`, `Wall_Mount` |
 | LUX | — (usar modelo descargado) | BH1750 housing (Thingiverse 5818208, CC BY): `Base` + `Dome`, domo blanco/translúcido |
-| DOSE-01 | pendiente de decisión | Ver sección Dosificación |
+| DOSE-01 | `dose_base`, `dose_shelf`, `dose_bottle` (×4), `dose_bottle_lid` (×4) | Cuatro frascos impresos por gravedad con válvulas pinch SG90; ver sección Dosificación |
 | Probetas | `coupon_fit`, `coupon_rail`, `coupon_dock` | Imprimir primero: riel, barreno PG9, insertos, ranura de junta y tomas Superseal de 2/3/4 vías |
 
 Todas las piezas caben en la K1C (220×220×250); la mayor es `station_body`
@@ -37,9 +38,16 @@ sólido es inválido.
     `station_psu_base`, que lleva sus apoyos, el PG9 de CA y la entrada de aire.
   - **Adelante, sellada con junta TPU**: la electrónica sobre el tabique, dentro
     del contorno de la hoja. Los 24 V pasan por el tabique, sin cable visible.
-  - **Tapa hoja**: contorno con la punta hacia arriba (pendientes ≥46°, por eso
-    el cuerpo se imprime de pie sin soportes). Cinco tornillos M3 fuera de la
-    junta, ocultos bajo tapones de TPU. Conducto de luz en PETG transparente
+  - **Tapa hoja (D75)**: silueta de la gota-hoja del logo. Base redondeada
+    (squircle), lo más ancho a z = 92 y punta curvada a la derecha en z = 197.
+    Las curvas de la punta no bajan de 49°, por eso el cuerpo se imprime de pie
+    sin soportes. Cinco tornillos M3 fuera de la junta
+    (2 abajo, 2 en lo más ancho y la punta), ocultos bajo tapones de TPU.
+  - **Logo grabado con profundidad**: la gota se hunde y la nervadura queda a ras,
+    en relieve. En la tapa mide 100 mm y va a 2 mm, con refuerzo detrás para que el
+    fondo quede de 3 mm. Boca abajo, el fondo se imprime como puente de ≤32 mm sin
+    soportes. En el costado izquierdo (34 mm, entre viseras y ventilas) y arriba
+    (50 mm) va a 1.5 mm en la pared de 3. El fondo se puede pintar verde y azul. Conducto de luz en PETG transparente
     para el LED de estado del ESP32.
   - **Piezas**: 6 diseños frente a 9 del arreglo anterior (principal, torre,
     capuchón, base y placas).
@@ -60,8 +68,18 @@ sólido es inválido.
     partido Ø16.5). Medidas: pH 49×101×49, TDS 48×96×49, T° 42×62×49 mm
     (con tapa; el macho sobresale 22 mm). Caben lado a lado bajo la estación.
   - **Costado izquierdo (sensores por cable)**: NIV (2), LUX (4, I²C), T EX (3).
-  - **Costado derecho (potencia)**: BOMBA (2), LUZ (3), DOSIS (4).
-  - Ambos costados con visera a 45° sobre las tomas.
+  - **Costado derecho (potencia)**: BOMBA (2), LUZ (3), DOSIS (4), LUCES (3, anillo de la torre: +5 V, negativo conmutado, botón S1).
+  - Ambos costados con visera a 45° de 14 mm sobre cada toma. Tomas a z = 30, 62 y
+    94 mm (32 mm entre centros). Con 22 mm entre tomas y viseras de 20 mm, la visera
+    de una toma invadía el conector de la de arriba. Ahora la de arriba también libra
+    el tornillo superior de la tapa.
+  - Franja plana en cada costado y esquinas internas de la cámara electrónica con
+    r = 2 mm. La hembra de 4 vías ocupa casi los 32 mm de la cámara y antes caía
+    en la esquina redondeada, donde la funda no sellaba.
+  - Comprobación: `python -m hydromate_cad.conectores` mide el choque de cada
+    hembra, macho y tapón, laterales y del piso, con la estación. Todos deben dar 0.
+  - Tapa: el símbolo de la marca va grabado 0.8 mm (`brand.py`) en lugar de las
+    nervaduras anteriores.
   - Toma integrada: la hembra entra a presión en una funda TPU (`dock_sleeve_*`)
     que sella contra la pared; un peine interior por fila (`station_clamp_*`)
     evita que se hunda al conectar. Tomas sin usar: tapón ciego del kit.
@@ -112,9 +130,14 @@ sólido es inválido.
 ## Medidas: estado
 
 Referencias (vendedor/modelo descargado), no medidas propias:
-ESP32 DevKit V1 30 pines 51.5×28.3; ADS1115 28.3×17.8; XL4015 hasta 62×26.3
-(variantes 51×26.3×14 y 54×23); D4184 15 A 34×17×12; adaptador DS18B20
-23×20.5; PG9 rosca 15.2 mm.
+ADS1115 28.3×17.8; adaptador DS18B20 23×20.5; PG9 rosca 15.2 mm.
+
+Medidas propias (02/11, aproximadas): ESP32 51×23×11 (se recortan los pines y
+se sueldan solo los que se usan); XL4015 51×21×17 (los dos); módulo doble MOSFET
+Noyito 30×18×12 (los tres); conector tipo WAGO de 5 entradas 30×18×8 (el bus son
+dos lado a lado, 30×37×8). Con estas medidas las placas no se tocan entre sí ni
+con la carcasa o la tapa, y queda ≥12 mm delante de cada una para los cables.
+Los conectores Superseal aún no llegan: falta probar `coupon_dock`.
 
 Medidas propias (28/10, aproximadas): fuente 197×130×40, bornes abajo en
 una cara corta, sin ventilador; placa pH 42×33, componentes 12.5 mm de alto,
@@ -130,16 +153,38 @@ caja ESP32 externa 65×54.5 (confirma placa ~51×28).
 defina el circuito del botón). Al perforar, confirmar el diámetro
 de la torre (168 hidráulico o 160 sanitario) y su posición en la tapa.
 
-## Dosificación (DOSE-01): recomendación
+## Dosificación (DOSE-01): gravedad, frascos impresos y válvulas pinch
 
-No imprimir depósitos (PETG poroso con químicos). Comprar frascos HDPE/PP
-rectangulares de 250 mL (p. ej. Nalgene 2018-0250 ~61×61×146) e imprimir solo
-un bastidor. Entre gravedad+válvula pinch y bomba peristáltica, se recomienda
-**peristáltica**: queda cerrada sin energía por diseño (el rodillo aprieta la
-manguera), la dosis depende del tiempo y no de la altura de líquido, y usa los
-MOSFET existentes. La válvula pinch descargada (CC BY-NC, uso no comercial)
-solo es aceptable con resorte normalmente cerrado y calibración por nivel.
-Decisión pendiente; no se modeló todavía.
+Decisiones D67 a D70. El módulo va sobre la tapa del depósito, atrás a la
+derecha, para que el frasco siempre quede arriba de la salida (sin sifón). Piezas
+en `dosis.py`: base con dos paneles verticales y grapa de cable, repisa con
+cuatro cunas etiquetadas, cuatro frascos y cuatro tapas.
+
+- **Frasco impreso** (64×64×130, ≈380 mL): faldón de apoyo, embudo hacia el
+  centro y espiga integrada para manguera de silicona de 4/6 mm, sujeta con
+  cincho. Se imprime boca abajo, sin soportes: el embudo queda como techo a
+  ≈40°. Perfil para que no fugue: PETG a 245–250 °C, flujo +5 %, ventilador
+  20–30 %, **sin relleno**, 6 perímetros (≈2.5 mm), 6 capas de piso y techo,
+  paredes exteriores lentas. Prueba: lleno de agua 24 h sobre papel seco y
+  luego con la solución real. Si fuga, recubrir por dentro con parafina
+  derretida (sin pasar de ~65 °C). Soluciones de pH diluidas (≈10 %).
+- **Tapa**: solo se apoya (no hay presión); labio que centra, ventila de
+  2.4 mm y agarradera. Rellenar = levantar la tapa y verter.
+- **Válvulas**: las pinch con SG90 de Thingiverse 5367793 ya impresas. Medidas
+  tomadas de sus STL: placa 40×45.5×10, canal de manguera a lo largo de la
+  placa, a 18.4 mm del centro y 4.5 mm sobre la cara que apoya; dos tornillos
+  de 2.2 mm en (±7, -9); con soporte y servo sobresale ≈45 mm. Se atornillan a
+  los paneles de la base (piloto de 1.8 mm) con la manguera vertical. No se
+  copia su geometría ni se versionan sus STL (CC BY-NC).
+- **Eléctrico** (D70, `cableado.py`): PWM directo del ESP32 (A 13, B 26, Up 18,
+  Down 19); servos a 5–6 V del XL4015 #2. Un solo cable Ethernet: DOSIS 1 GND,
+  2 +5 V, 3 A, 4 B; LUZ 2 Up, 3 Down. En el módulo el cable se abre bajo un
+  termoencogible en los cuatro cables de servo; sin caja de empalme.
+- **Alimentación de los servos**: XL4015 #2 en su propia cuna, horizontal, arriba del
+  ESP32 (centro x = 0, z = 186; `station.XL2_AT`). Queda detrás del arco de la hoja:
+  ajustar su salida a 5–6 V y poner sus cables **antes** de montarlo. El #1 sigue
+  a 5 V solo para la lógica; tierras unidas en el bus.
+- **Pendiente**: comprobar en banco que la válvula no se abra sin alimentación.
 
 ## Impresión inicial sugerida
 
@@ -159,3 +204,14 @@ Dimensiones de vendedores: [Handson XL4015](https://www.handsontec.com/dataspecs
 [GX16 Probots](https://probots.co.in/gx16-2-pin-aviation-connector-panel-mount.html).
 Modelos Thingiverse
 5367793, 5818208, 2553127 y 4771598 (licencias en cada ZIP).
+
+## Torre y anillo de luces (D72)
+
+`torre.py` modela el tubo de 6" (1.20 m sobre la tapa), las 9 repisas y los
+netpots de 3" (medidas de catálogo, REF) y `luces.py` el anillo. Netpots a 30, 60 y
+90 cm, filas giradas 90°; ningún netpot toca el tubo ni a otro. Con esa rotación los
+netpots ocupan todos los múltiplos de 30° salvo 30°, 150° y 270°: por 150° baja el
+cable de las luces. El anillo (211×210×46 mm girado 110°, cabe en la K1C) se imprime plano con
+los casquillos hacia arriba y la caja de control hacia una esquina y se desliza desde arriba antes de poner la tapa de la
+torre; queda a 1074 mm sobre la tapa del depósito. Renders: `torre_luces`,
+`torre_netpots` y `sistema`.

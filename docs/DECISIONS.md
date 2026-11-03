@@ -365,3 +365,182 @@ Propuesta pendiente de validación física.
   llegan por cable a las tomas del costado izquierdo.
 - Dosificación: frascos comprados + bastidor impreso; se recomienda peristáltica sobre
   gravedad/pinch. No decidido.
+
+## D67 — Dosificación por gravedad con válvula pinch (2026-11-02)
+
+Reemplaza la recomendación de bomba peristáltica de D66: el usuario confirma que
+DOSE-01 funciona por **gravedad con la válvula pinch de Thingiverse 5367793**
+(servo SG90, disco Ø30, base 40×45.5). Cierra D05 en cuanto al mecanismo:
+
+- Cuatro canales (nutriente A, nutriente B, pH arriba, pH abajo), cada uno con
+  frasco HDPE/PP comprado de 250 mL invertido, manguera de silicona y su válvula.
+- El módulo va sobre la tapa del depósito: los frascos quedan por encima de la
+  salida y la manguera baja directo por la tapa, sin pasar por encima del borde.
+- La toma DOSIS (4 vías) lleva 24 V, GND, SDA y SCL. El módulo regula 5 V para los
+  servos y los mueve con un controlador PWM por I²C (p. ej. PCA9685); la estación
+  no necesita cambios.
+- Pendientes que siguen de D66: resorte o leva que deje la válvula cerrada sin
+  energía (un SG90 sin alimentación no sostiene la posición), calibración de la
+  dosis por nivel de frasco y licencia del modelo (CC BY-NC, solo uso no comercial:
+  para vender el módulo hay que pedir permiso al autor o rediseñar la válvula).
+
+## D68 — Dosificador impreso y alineado con Proteus (2026-11-02)
+
+Ajusta D67 para respetar el circuito ya armado en Proteus (T9, hoja 2) sin agregar
+componentes:
+
+- Cada canal A/B/Up/Down es un MOSFET IRLZ44N de la estación, con la compuerta NOR
+  de nivel, que enciende una carga de 12 V (XL4015 #2). El servo SG90 de la válvula
+  de Thingiverse no encaja (pide PWM). El actuador debe ser una carga de 12 V que
+  quede cerrada sin energía: válvula solenoide NC o pinch con solenoide y resorte.
+  Pendiente de elegir; el CAD reserva su volumen.
+- Cableado: la toma DOSIS (4 vías) y la toma LUZ (3 vías; Proteus no tiene canal de
+  luz) llevan 12 V común y el regreso de cada canal a una caja de empalme en el
+  módulo, sin electrónica.
+- Frascos impresos en PETG (decisión del usuario, sin compras nuevas): de pie, con
+  embudo y espiga integrada para la manguera de silicona; tapa que solo se apoya,
+  con ventila. Hermeticidad por perfil de impresión, con prueba de 24 h con agua;
+  si fuga, recubrir el interior con parafina.
+
+## D69 — Válvulas pinch con SG90 ya construidas y PWM directo (2026-11-02)
+
+Reemplaza el punto del actuador de D68. Las cuatro válvulas pinch de Thingiverse
+5367793 ya están impresas con su SG90, así que se usan tal cual:
+
+- Cada servo recibe su PWM directo de un GPIO del ESP32: A = 13, B = 26, pH Up = 18,
+  pH Down = 19. Se usa el 26 en lugar del 14 del T8, porque el 14 da pulsos al arrancar.
+  Los servos no pasan por los MOSFET; los módulos MOSFET quedan para la bomba y lo que
+  siga.
+- Alimentación de los servos: XL4015 #2 ajustado a 5–6 V (no a 12 V), separado del
+  XL4015 #1 de la lógica para que sus picos no reinicien al ESP32. GND común.
+- Tomas: DOSIS (4 vías) = 5 V, GND, señal A, señal B; LUZ (3 vías) = GND, señal Up,
+  señal Down. La caja de empalme del módulo las reparte a los cuatro servos.
+- Montaje: dos paneles verticales en la base del dosificador con los barrenos de los
+  dos tornillos de la válvula; la manguera baja derecho por su canal, como en el
+  proyecto original. Del modelo descargado no se copia geometría (CC BY-NC); sus STL
+  no se versionan.
+- Normalmente cerrada por firmware: al arrancar se manda "cerrado" antes que nada;
+  tras cada movimiento se puede dejar de mandar pulsos para que el servo no se caliente.
+  Falta comprobar en banco que la manguera apretada no regrese al servo sin
+  alimentación; si lo hace, agregar un tope o resorte impreso.
+- Proteus no cambia: la dosificación ahí sigue como carga conmutada por MOSFET; se
+  documenta como diferencia entre simulación y circuito real.
+
+## D70 — Un solo cable Ethernet a la dosificación, sin caja de empalme (2026-11-02)
+
+Ajusta D69. De la estación al módulo de dosificación va **un solo cable Ethernet**
+(8 hilos de 24 AWG, código T568B); cerca de la estación se divide en dos colas con
+los machos de DOSIS y LUZ, y en el módulo se abre bajo un termoencogible en los
+cuatro cables de servo. Se elimina la caja de empalme; la base trae una grapa
+para el cable con cincho.
+
+| Hilo | Función | Toma y pin | Dentro de la estación |
+|---|---|---|---|
+| naranja/blanco | señal A | DOSIS 3 | GPIO13 |
+| verde/blanco | señal B | DOSIS 4 | GPIO26 |
+| café/blanco | señal pH Up | LUZ 2 | GPIO18 |
+| café | señal pH Down | LUZ 3 | GPIO19 |
+| azul + azul/blanco | +5 V servos | DOSIS 2 | salida del XL4015 #2 (5–6 V) |
+| naranja + verde | GND | DOSIS 1 | bus de tierra |
+
+LUZ 1 queda libre. 5 V y GND van en par para repartir la corriente; con una
+válvula moviéndose a la vez (firmware) el par lleva como máximo ≈0.7 A. Fuente
+única de esta tabla: `cad/hydromate_cad/cableado.py`; diagrama en
+`docs/cimatank/render/cableado_dosificacion.svg`.
+
+## D71 — Segundo XL4015 para los servos (2026-11-02)
+
+Los dos XL4015 comprados se separan: el #1 a 5 V solo para la lógica (ESP32,
+sensores, ADS1115) y el #2 a 5–6 V solo para los servos de dosificación, para que
+los picos de arranque de los servos no reinicien al ESP32 ni metan ruido en las
+lecturas de pH y TDS. El #2 va en una cuna nueva sobre el tabique, horizontal,
+arriba del ESP32 (x = 0, z = 186), el único espacio libre de la cámara electrónica;
+queda detrás del arco de la hoja, así que se ajusta y se cablea antes de montarlo.
+Su entrada de 24 V sale del mismo paso del tabique que el #1.
+
+## D72 — Torre modelada y anillo de luces con toma LUCES propia (2026-11-02)
+
+- **Torre** (`torre.py`, medidas aprox. del usuario): tubo PVC blanco de 6" que
+  sobresale 1.20 m de la tapa; 9 cortes de ~4" con la ceja doblada hacia afuera;
+  filas de 3 netpots de 3" a 30, 60 y 90 cm, cada fila girada 90° respecto a la de
+  abajo; netpots inclinados 45°. Arriba quedan 80 mm libres para la tapa de la torre
+  (por diseñar).
+- **Luces**: la lámpara comprada (4 barras de 27 cm, brazos flexibles de 38 cm, USB
+  5 V con controlador de temporizador y 3 modos). Se quita el clip y los 4 brazos
+  entran en los casquillos de un anillo partido (`luces.py`) que abraza el tubo con
+  un tornillo M3 y queda arriba de la última fila. Cada brazo lo aprieta un
+  prisionero M3 en inserto. Los cables bajan a una ranura en la cara interior del
+  anillo (la cierra el tubo) y se unen en la caja de empalme en un solo cable, que
+  baja por fuera del tubo a 150° (único hueco entre netpots) hasta la estación.
+  Prenden todas a la vez.
+- **Conexión**: 4.ª toma del costado derecho, LUCES (Superseal 2 vías, z = 126 mm):
+  1 = +5 V, 2 = negativo conmutado. La toma LUZ sigue con pH Up/Down (D70). Para
+  la toma nueva el peine lateral tiene 4 ranuras y sus postes pasan a 13 y 143 mm.
+- **Eléctrico**: el +5 V sale del XL4015 #2 ajustado a 5.0 V (los SG90 trabajan bien
+  a 5 V; antes 5–6 V en D71) y lo conmuta un canal libre de los MOSFET dobles
+  (lado bajo) con GPIO33, que no da pulsos al arrancar.
+- **Por confirmar**: diámetro del brazo flexible donde entraba al clip
+  (`luces.GOOSE_D`, supuesto 9 mm); corriente del adaptador de la lámpara (etiqueta);
+  y si el controlador de la lámpara **prende solo al regresar la energía**. Si arranca
+  apagado, el ESP32 no puede prenderla cortando los 5 V y habrá que decidir otra
+  forma. El firmware aún no controla las luces.
+
+## D73 — El ESP32 prende la lámpara "presionando" su botón (2026-11-02)
+
+Ajusta D72. La lámpara **arranca apagada** al recibir energía, así que cortar los
+5 V no basta. Su control viene en el clip: una placa driver ("LED Y40", con U1 y dos
+transistores para los canales rojo y azul) y una placa de 4 botones (S1 encendido,
+S2–S4 modo, temporizador y brillo, con LEDs D1–D6). Sin comprar nada:
+
+- Las dos placas pasan a la **caja de control del anillo** (`luces.ring`, con tapa
+  `luces.lid` y 2 tornillos M3). Los brazos siguen llegando a la placa driver como
+  en el clip.
+- La toma LUCES pasa a **3 vías**: 1 = +5 V (XL4015 #2 a 5.0 V), 2 = negativo de la
+  lámpara, conmutado por un canal MOSFET con **GPIO33**, 3 = línea de S1, que otro
+  canal MOSFET con **GPIO32** lleva a tierra para "presionar". Un pin del ESP32 no se
+  conecta directo: la línea del botón puede estar a 5 V.
+- Prender: GPIO33 alto (da energía), esperar ~0.5 s, pulso de ~150 ms en GPIO32.
+  Apagar: GPIO33 bajo. Como al cortar la energía la lámpara siempre vuelve a
+  arrancar apagada, el ESP32 siempre sabe su estado.
+- Antes de soldar: con el multímetro en continuidad, ver cuál pata de S1 va a IN−
+  (tierra). El cable va a la **otra** pata.
+- Por probar: en qué modo y brillo prende tras el pulso (si no queda en rojo+azul al
+  100 %, el firmware puede dar pulsos extra a S2 o S4 con más canales MOSFET; quedan
+  2 libres). Medir las dos placas (`luces.DRIVER`, `luces.BUTTONS`, estimadas de las
+  fotos) y el brazo flexible (`luces.GOOSE_D`). Hace falta un par Superseal de 3 vías
+  más entre los comprados. El firmware aún no lo implementa.
+
+## D74 — Mapa completo de conexiones (2026-11-02)
+
+`cableado.PORT_PINS` es la fuente única de qué terminal de cada toma va a qué
+lugar dentro de la estación (tomas de 3 vías: GND, +5 V, señal). pH en ADS1115 A0 y
+el orden de LUX (GND, +5 V, SDA, SCL) son supuestos; lo demás sale de D60, D65, D70
+y D73. Renders: `conexiones_sistema` (cada cable exterior del color de su toma),
+`conexiones_derecha`, `conexiones_izquierda` y `estacion_cableado` (por dentro).
+
+Hallazgo: el bus de 2 conectores tipo WAGO de 5 entradas no alcanza. Solo las
+tomas piden 7 tierras y 5 cables de +5 V, más las tierras y +5 V de las placas
+(XL4015, ESP32, ADS1115, MOSFET). Sin comprar nada: unir con soldadura y
+termoencogible las tierras de cada grupo de tomas (piso, costado izquierdo,
+costado derecho) en un solo cable antes del WAGO, y lo mismo con los +5 V.
+
+## D75 — Tapa con silueta del logo y símbolo grabado en el cuerpo (2026-11-02)
+
+La abertura y la tapa de la estación siguen la gota-hoja del logo en lugar del
+arco de tramos rectos: base squircle (`P.N_SHAPE`), lo más ancho en z = 92, punta
+en (5, 197), curvada a la derecha. Cada curva llega a la punta con su propio
+ángulo (62° y 52°). La pendiente mínima es 49°, así el cuerpo sigue imprimiéndose
+de pie sin soportes. Todas las placas quedan dentro de la abertura igual que antes
+(el XL4015 #2 sigue detrás de la punta). El MOSFET de abajo queda a 1 mm del borde.
+
+Se probó un tallo que bajaba por el zócalo y se descartó. Los tornillos se recolocan sobre
+el contorno desplazado: 2 abajo, 2 en lo más ancho y la punta. Las etiquetas pH,
+TDS y T AG se acercan al centro porque la base es redonda.
+
+El logo va grabado con profundidad: la gota se hunde y la nervadura queda a ras,
+en relieve. En la tapa va a 2 mm (antes 0.8), con un refuerzo de 2.5 mm detrás en
+la cavidad, así el fondo queda de 3 mm. La tapa se imprime boca abajo: el fondo de
+cada mitad es un puente de ≤32 mm (verde 32, azul 23) sin soportes. En el cuerpo
+va a 1.5 mm en la pared de 3: 34 mm en el costado izquierdo y 50 mm arriba. El
+fondo se puede pintar verde y azul.
+Sin colisiones entre tapa y cuerpo; el build completo pasa.
