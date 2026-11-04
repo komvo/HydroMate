@@ -71,7 +71,8 @@ def ring():
         c = _at(ang, rm)
         out = out.cut(cq.Solid.makeCylinder(GOOSE_D[0] / 2 + 0.3, SOCK_DEPTH, c + V(0, 0, RING_H + SOCK_H - SOCK_DEPTH)))
         # paso del cable del casquillo a la ranura
-        out = out.cut(cq.Solid.makeCylinder(3.0, RING_H + SOCK_H, c + V(0, 0, (RING_H - GROOVE_W) / 2)))
+        # r 2.5 y 1.5 hacia adentro: con r 3 en rm rompía la cara exterior del anillo
+        out = out.cut(cq.Solid.makeCylinder(2.5, RING_H + SOCK_H, _at(ang, rm - 1.5, (RING_H - GROOVE_W) / 2)))
         out = out.cut(cq.Solid.makeBox(rm - ri + 2, 6, GROOVE_W, V(0, -3, 0))
                       .rotate(V(0, 0, 0), V(0, 0, 1), ang).translate(_at(ang, ri - 1, (RING_H - GROOVE_W) / 2)))
         a = math.radians(ang)

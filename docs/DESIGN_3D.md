@@ -42,7 +42,8 @@ sólido es inválido.
     (squircle), lo más ancho a z = 92 y punta curvada a la derecha en z = 197.
     Las curvas de la punta no bajan de 49°, por eso el cuerpo se imprime de pie
     sin soportes. Cinco tornillos M3 fuera de la junta
-    (2 abajo, 2 en lo más ancho y la punta), ocultos bajo tapones de TPU.
+    (2 abajo, 2 a los lados a z = 78 entre dos tomas, y la punta), ocultos bajo
+    tapones de TPU.
   - **Logo grabado con profundidad**: la gota se hunde y la nervadura queda a ras,
     en relieve. En la tapa mide 100 mm y va a 2 mm, con refuerzo detrás para que el
     fondo quede de 3 mm. Boca abajo, el fondo se imprime como puente de ≤32 mm sin

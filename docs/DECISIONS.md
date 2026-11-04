@@ -534,7 +534,9 @@ de pie sin soportes. Todas las placas quedan dentro de la abertura igual que ant
 (el XL4015 #2 sigue detrás de la punta). El MOSFET de abajo queda a 1 mm del borde.
 
 Se probó un tallo que bajaba por el zócalo y se descartó. Los tornillos se recolocan sobre
-el contorno desplazado: 2 abajo, 2 en lo más ancho y la punta. Las etiquetas pH,
+el contorno desplazado: 2 abajo, 2 a los lados y la punta. Los de los lados van a
+z = 78, entre las tomas de 62 y 94: su poste queda a la profundidad de las hembras
+y en lo más ancho de la hoja (z = 92) chocaba con DOSIS. Las etiquetas pH,
 TDS y T AG se acercan al centro porque la base es redonda.
 
 El logo va grabado con profundidad: la gota se hunde y la nervadura queda a ras,
@@ -544,3 +546,39 @@ cada mitad es un puente de ≤32 mm (verde 32, azul 23) sin soportes. En el cuer
 va a 1.5 mm en la pared de 3: 34 mm en el costado izquierdo y 50 mm arriba. El
 fondo se puede pintar verde y azul.
 Sin colisiones entre tapa y cuerpo; el build completo pasa.
+
+Corrección del cuerpo: la cámara electrónica tenía esquinas internas de r 2 en toda
+su altura y rompía la esquina exterior redondeada (r 14). Arriba y abajo de las tomas
+laterales quedaba una ranura vertical en las dos esquinas del frente. Ahora la
+cámara usa r 11 (paralela a la exterior) y solo a la altura de las tomas conserva
+r 2, donde la franja plana cubre la esquina. El STL del cuerpo sale cerrado. El de
+la tapa tiene una costura de 3 mm en el labio interior (10 bordes abiertos) que los
+slicers reparan solos.
+
+## D76 — Revisión de todos los STL y correcciones (2026-11-03)
+
+Se revisaron las 42 piezas: bordes abiertos y aristas no-manifold de la malla, y
+paredes de menos de 0.8 mm con rayos hacia adentro. Se corrigió:
+
+- Cartuchos y cápsula (`enclosure.body`): la cavidad recta terminaba 0.01 mm arriba
+  del loft del borde y dejaba un anillo de 0.01 mm con bordes abiertos. Los conos de
+  los pétalos quedaban con filo de 0.2 mm por el barreno de la cabeza M3: ahora
+  empiezan con 0.8 mm alrededor. La ranura de la junta se metió 0.45 mm para dejar
+  1.3 mm de pared afuera (antes 0.85); la junta se movió igual.
+- Frasco (`dosis.bottle`): el embudo terminaba en un cuadrado 0.01 más chico que el
+  hueco y dejaba un anillo de 0.005 mm. Ahora termina en un rectángulo redondeado
+  metido en la pared.
+- Anillo de luces: el paso del cable de cada brazo salía 0.5 mm por la cara exterior.
+  Ahora es de r 2.5 y está 1.5 mm hacia adentro.
+- Estación: el techo de las cámaras tenía aristas vivas bajo el redondeo exterior de
+  10 y la pared quedaba de 0.1 mm. Ahora el techo de la fuente lleva r 4 y el de la
+  electrónica r 7.
+- Collares: el rebaje de la brida de la arandela dejaba 0.2 mm de pared arriba. La
+  parte superior de la funda ahora es más gruesa.
+- Se borraron de `cad/out` los STL viejos `dose_box`, `dose_box_lid` y `dose_post`.
+
+Queda la costura de 3 mm en el labio interior de `station_cover` (10 bordes
+abiertos): sale de arcos diminutos que crea `offset2D`. Un contorno alternativo
+dejaba la computadora sin responder, así que se dejó como está; los slicers la
+reparan al importar. La cápsula `light_pod_*` ya no se usa (D72, D73). Tabla de
+piezas: `docs/PIEZAS.md`.

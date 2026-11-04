@@ -138,10 +138,15 @@ def bottle():
     z_top_f = SKIRT + FUNNEL_H           # donde el embudo llega a las paredes
     walls = _rbox(BW, BW, BH, r).cut(_rbox(inner, inner, BH + 2, r - WALL, -1))
     # embudo: casco entre una pirámide-cono exterior e interior
-    outer_f = (cq.Workplane("XY").workplane(offset=z_f).circle(BARB_D / 2 + WALL)
-               .workplane(offset=FUNNEL_H).rect(inner, inner).loft())
-    inner_f = (cq.Workplane("XY").workplane(offset=z_f + WALL).circle(BORE / 2 + 0.6)
-               .workplane(offset=FUNNEL_H).rect(inner - 0.01, inner - 0.01).loft())
+    # arriba el embudo termina en un rectángulo redondeado metido en la pared: el exterior a
+    # media pared y el interior 0.2 más grande que el hueco (la pared lo rellena). Con un
+    # cuadrado de esquinas vivas 0.01 más chico quedaba un anillo de 0.005 mm sin cerrar.
+    def _loft(r0, z0, w, rr, z1):
+        top = _rbox(w, w, 1, rr, z1 - 1).faces(">Z").wires().val()
+        return cq.Workplane().add(cq.Solid.makeLoft([cq.Wire.makeCircle(r0, cq.Vector(0, 0, z0), cq.Vector(0, 0, 1)),
+                                                     top], True))
+    outer_f = _loft(BARB_D / 2 + WALL, z_f, inner + WALL, r - WALL / 2, z_top_f)
+    inner_f = _loft(BORE / 2 + 0.6, z_f + WALL, inner + 0.2, r - WALL + 0.1, z_top_f + 0.01)
     funnel = outer_f.cut(inner_f)
     # espiga hacia abajo: dos crestas para que la silicona no se salga
     barb = cq.Workplane("XY").workplane(offset=z_f - BARB_L).circle(BARB_D / 2).extrude(BARB_L + WALL)

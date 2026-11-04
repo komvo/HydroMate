@@ -26,8 +26,10 @@ def probe_collar(key):
     out = C.safe_fillet(cq.Workplane("XY").circle(COLLAR_D / 2).extrude(PAD_T), ">Z", 1.5)
     out = out.union(cq.Workplane("XY").workplane(offset=-P.LID_T[0])
                     .circle(COLLAR_HOLE / 2 - 0.4).extrude(P.LID_T[0]))
-    sl = cq.Workplane("XY").workplane(offset=-SLEEVE_DOWN).circle(od / 2)         .extrude(SLEEVE_DOWN + PAD_T + SLEEVE_UP)
-    out = out.union(C.safe_fillet(sl, ">Z", 1.0))
+    sl = cq.Workplane("XY").workplane(offset=-SLEEVE_DOWN).circle(od / 2).extrude(SLEEVE_DOWN + PAD_T)
+    # arriba más gruesa: el rebaje de la brida (r b/2 + 2.2) dejaba 0.2 mm de pared
+    up = cq.Workplane("XY").circle(_bore(key) / 2 + 2.2 + 1.2).extrude(PAD_T + SLEEVE_UP)
+    out = out.union(sl).union(C.safe_fillet(up, ">Z", 1.0))
     b = _bore(key)
     out = out.cut(cq.Workplane("XY").workplane(offset=-SLEEVE_DOWN - 1).circle(b / 2)
                   .extrude(SLEEVE_DOWN + PAD_T + SLEEVE_UP + 2))

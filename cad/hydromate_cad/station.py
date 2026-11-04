@@ -61,6 +61,7 @@ ELEC_R = 2.0                                # radio de las esquinas internas de 
 VISOR = 14.0                              # visera lateral: triángulo a 45° de este alto y largo
 HOOD = 16.0                                 # protector: cubre 16 de los 20 mm de la toma
 SIDE_ZS = (30.0, 62.0, 94.0, 126.0)   # 32 mm entre tomas (la visera no invade la toma de arriba); el izquierdo usa las 3 primeras
+SIDE_SCREW_Z = (SIDE_ZS[1] + SIDE_ZS[2]) / 2   # tornillos laterales de la tapa, entre dos tomas
 PLUG_IN = P.SS_FEMALE[3][2] - FLOOR_OUT     # parte de la toma del piso dentro de la caja
 SIDE_IN = P.SS_FEMALE[3][2] - P.SS_OUT
 DC_PASS = (-30.0, 22.0)                     # paso de 24 V por el tabique (x, z)
@@ -110,13 +111,19 @@ def _to_front(wp):
 
 
 def _screw_pts():
-    """Tornillos sobre el contorno desplazado SCREW_OFF: 2 abajo, 2 en lo más ancho y la punta."""
+    """Tornillos sobre el contorno desplazado SCREW_OFF: 2 abajo, 2 a los lados y la punta.
+
+    Los de los lados van a SIDE_SCREW_Z, entre dos tomas laterales: su poste queda a la
+    misma profundidad que las hembras y en z = 92 chocaba con DOSIS (z = 94)."""
     leaf = Polygon(_leaf_pts())
     ring = leaf.buffer(SCREW_OFF).exterior
     out = []
-    for ang in (-125.0, -55.0, 180.0, 0.0):
+    for ang in (-125.0, -55.0):
         a = math.radians(ang)
         p = LineString([(0.0, LEAF_ZW), (300 * math.cos(a), LEAF_ZW + 300 * math.sin(a))]).intersection(ring)
+        out.append((round(p.x, 2), round(p.y, 2)))
+    for sx in (-1, 1):
+        p = LineString([(0.0, SIDE_SCREW_Z), (sx * 300, SIDE_SCREW_Z)]).intersection(ring)
         out.append((round(p.x, 2), round(p.y, 2)))
     tx, tz = LEAF_TIP
     p = LineString([(tx, tz - 20), (tx + 6, tz + 60)]).intersection(leaf.buffer(SCREW_OFF + 1).exterior)
@@ -143,9 +150,16 @@ def body():
                         band.translate((WO / 2 - R_PLAN - 2, Y_ELEC, SIDE_ZS[0] - 12)))
     # cámaras: la de la fuente baja hasta el zócalo; la electrónica tiene cubierta en z=0
     # cámara de la fuente abierta por abajo: la fuente entra desde ahí y la cierra psu_base()
-    out = out.cut(_rounded_box(2 * X_IN, PSU_D, H + PLINTH - T + 1, R_PLAN - T, -PLINTH - 1, Y_PSU))
-    # esquinas internas cerradas (r 2): las hembras laterales entran sin tocar la curva
-    out = out.cut(_rounded_box(2 * X_IN, ELEC_D, H - 2 * T, ELEC_R, T, Y_ELEC))
+    # techos redondeados: con aristas vivas bajo el redondeo exterior de 10 la pared quedaba
+    # de 0.1 mm. Fuente r 4 (su esquina queda a 1 mm del techo y 2 de la pared), electrónica r 7.
+    out = out.cut(C.safe_fillet(_rounded_box(2 * X_IN, PSU_D, H + PLINTH - T + 1, R_PLAN - T, -PLINTH - 1, Y_PSU),
+                                ">Z", 4.0))
+    # esquinas internas r = R_PLAN - T, paralelas a la esquina exterior; solo a la altura de las
+    # tomas laterales van cerradas (r 2) para que entren las hembras: ahí la franja plana cubre
+    # la esquina. Con r 2 en toda la altura el corte rompía la esquina exterior arriba y abajo.
+    out = out.cut(C.safe_fillet(_rounded_box(2 * X_IN, ELEC_D, H - 2 * T, R_PLAN - T, T, Y_ELEC), ">Z", 7.0))
+    zb = SIDE_ZS[0] - 12 + 1
+    out = out.cut(_rounded_box(2 * X_IN, ELEC_D, SIDE_ZS[-1] - SIDE_ZS[0] + 24 - 2, ELEC_R, zb, Y_ELEC))
     # abertura de hoja, ranura de junta y tornillos ocultos (fuera de la junta)
     out = out.cut(_to_front(_leaf(0, -T - 1, T + 2)))
     mid = 3.1
@@ -279,7 +293,7 @@ def cover():
     out = out.faces(">Z").edges().chamfer(6.0)
     out = C.safe_fillet(out, ">Z", 2.0)
     shell = out
-    out = out.union(_leaf(-0.4, -3, 3).cut(_leaf(-2.4, -4, 5)))           # labio que centra
+    out = out.union(_leaf(-0.4, -3, 3))       # labio que centra: el hueco de abajo le quita el centro
     out = out.cut(_leaf(-2.4, -3.1, 2.5 + 3.1))                            # hueco sobre la abertura
     cav = _leaf(COVER_OFF - 3, 2.5, h - 2.5 - 2.5).faces(">Z").edges().chamfer(4.0)
     out = out.cut(cav)

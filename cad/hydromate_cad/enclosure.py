@@ -23,15 +23,20 @@ def body(a, b, h, petals, bottom_r=4.0, n=P.N_SHAPE):
     for deg in petals:
         x, y = _petal_xy(a, b, deg, n)
         col = cq.Workplane().add(cq.Solid.makeCylinder(PETAL_D / 2, 14, cq.Vector(x, y, h - 14)))
-        cone = cq.Workplane().add(cq.Solid.makeCone(0.5, PETAL_D / 2, 6, cq.Vector(x, y, h - 20)))
+        # el cono empieza con 0.8 mm alrededor del barreno de la cabeza M3 (antes en punta:
+        # el barreno lo atravesaba y quedaba un filo de 0.2 mm)
+        r0 = P.M3_HEAD_D / 2 + 0.15 + 0.8
+        cone = cq.Workplane().add(cq.Solid.makeCone(r0, PETAL_D / 2, 3, cq.Vector(x, y, h - 17)))
         out = out.union(col).union(cone)
-    cav = C.se_solid(a, b, h - 9 - P.FLOOR + 0.01, -W, P.FLOOR, n=n)
+    # la parte recta termina justo donde empieza el loft: con +0.01 quedaba un anillo de
+    # 0.01 mm en z = h-9 y el STL salía con bordes abiertos
+    cav = C.se_solid(a, b, h - 9 - P.FLOOR, -W, P.FLOOR, n=n)
     w1 = C.se_wire(a, b, -W, h - 9, n=n).val()
     w2 = C.se_wire(a, b, -RIM_IN, h - 6, n=n).val()
     cav = cav.union(cq.Workplane().add(cq.Solid.makeLoft([w1, w2], True)))
     cav = cav.union(C.se_solid(a, b, 7, -RIM_IN, h - 6, n=n))
     out = out.cut(cav)
-    mid = -W / 2 - 0.45
+    mid = -W / 2 - 0.9          # ranura de junta: deja 1.3 mm de pared afuera (con 0.45 quedaba 0.85)
     out = out.cut(C.se_band(a, b, mid + P.GROOVE_W / 2, mid - P.GROOVE_W / 2,
                             P.GROOVE_D + 1, h - P.GROOVE_D, n=n))
     # tornillo M3 desde abajo: cabeza en el pétalo, rosca en el inserto de la tapa
@@ -80,7 +85,7 @@ def lid(a, b, h, petals, labels=(), veins=None, title=None, n=P.N_SHAPE):
 
 def gasket(a, b, n=P.N_SHAPE):
     W = P.WALL
-    mid = -W / 2 - 0.45
+    mid = -W / 2 - 0.9          # igual que la ranura de body()
     return C.se_band(a, b, mid + P.GASKET_W / 2, mid - P.GASKET_W / 2, P.GASKET_H, n=n)
 
 
