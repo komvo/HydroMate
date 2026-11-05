@@ -42,14 +42,15 @@ código. SETUP distingue dependencias, opt-in y efectos de cada prueba.
 ## Arquitectura seleccionada e implementación incompleta
 
 D65 (28/10): el firmware gobierna la **bomba de recirculación** con decisión local.
-- Pines: GPIO25 activo en bajo, interbloqueado por hardware con el flotador mediante
-  una NOR 74HCT02; alarma en GPIO23.
+- Pines (D77): GPIO25 activo en alto directo al módulo MOSFET, con pull-down de 10 kΩ;
+  alarma en GPIO23. No hay NOR: el corte por nivel es del firmware, con watchdog en la
+  tarea de seguridad.
 - Comportamiento: arranca 5 s después de confirmar agua, se apaga de inmediato con
   nivel bajo y una tarea de seguridad es la dueña de los pines.
 - Comprobado: compila y la lógica pasa la prueba C++ en PC.
-- Prueba física P7: realizada el 28/10 con este firmware y el circuito de
-  Proteus. No hay foto, video ni registro serie, y la corriente de arranque no
-  se midió.
+- Prueba física: **pendiente**. Lo del 28/10 fue solo la bomba conectada directo a
+  24 V; el módulo MOSFET y el control desde GPIO25 no estaban conectados (D77). La
+  corriente de arranque tampoco se midió.
 
 Los cuatro canales A/B/Up/Down, la seguridad de dosificación y el cierre sin energía
 siguen por implementar con validación física. No están completos usuarios/Sanctum, avisos/FCM, BLE,

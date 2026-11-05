@@ -19,13 +19,15 @@ Además de adquirir y transmitir, gobierna **solo la bomba de recirculación y l
 
 ## Salida: bomba de recirculación
 
-Cableado igual al de la práctica Proteus (`Documentos PDC/T9_anexos/`):
-- **GPIO25 (`BOMBA_N`), activo en bajo**, con pull-up de 10 kΩ a 3V3 → 74HCT02 a 5 V,
-  `NOR(NIVEL, BOMBA_N)` → R de compuerta 100 Ω + pull-down de 10 kΩ → MOSFET → bomba 24 V,
-  con diodo flyback y fusible retardado.
+Cableado real (D77; no hay NOR 74HCT02, esa compuerta solo existió en la simulación Proteus):
+- **GPIO25, activo en alto**, directo a la entrada del módulo MOSFET D4184 (MOS1 A), con
+  **pull-down de 10 kΩ a GND y sin pull-up**: durante el arranque o un reinicio el pin queda en
+  alta impedancia y la bomba apagada. GND del ESP32, del módulo y de la fuente de 24 V unidos.
+- Bomba 24 V con diodo flyback y fusible retardado.
 - **GPIO23: alarma, activa en alto** (LED con 680 Ω).
-- El flotador (GPIO27) entra al ESP32 y a la NOR. **Sin agua, el hardware bloquea la bomba
-  aunque falle el firmware.**
+- El flotador (GPIO27) solo entra al ESP32. **El corte por nivel bajo depende del firmware**:
+  la tarea `safety` está vigilada por el watchdog de tareas (3 s); si deja de correr, el ESP32
+  se reinicia y el pull-down deja la bomba apagada.
 
 Lógica (`pump_control.h`, probada en PC con `scripts/tests/pump_control_test.cpp`):
 - La bomba arranca solo después de confirmar agua durante 5 s, también tras un reinicio o al
@@ -36,7 +38,7 @@ Lógica (`pump_control.h`, probada en PC con `scripts/tests/pump_control_test.cp
 - La alarma se enciende con nivel bajo, con temperatura/pH/TDS inválidos o con `HALT`.
 - La tarea FreeRTOS `safety` es la dueña de los pines. Corre cada 20 ms con prioridad mayor que
   `loop()`, así que las esperas de Wi-Fi/TLS/MQTT no retrasan el corte. Si no se puede crear, los
-  pines quedan en apagado.
+  pines quedan en apagado. Serie: `SAFETY_WDT_FAIL` si no se pudo activar el watchdog.
 - Serie: `PUMP state=RUNNING|WAITING_RESTART|BLOCKED_LOW_LEVEL|CYCLE_OFF alarm=0|1`.
 
 **Límites:**
@@ -44,6 +46,10 @@ Lógica (`pump_control.h`, probada en PC con `scripts/tests/pump_control_test.cp
 - El estado de la bomba no viaja en la telemetría v3; incluirlo requiere cambiar el contrato.
 - `HYDROMATE_PUMP_ENABLED 0` deja la salida siempre apagada.
 - La corriente de arranque real de la bomba sigue sin medirse.
+- **El control de la bomba desde el ESP32 no se ha probado físicamente.** La prueba del 28/10 fue
+  la bomba conectada directo a 24 V, sin módulo MOSFET. Primero probar con una carga de prueba
+  (LED o foco de 24 V): apagada al arrancar/reiniciar, prende 5 s después de confirmar agua y se
+  apaga al instante sin agua.
 
 - DS18B20 GPIO 4, flotador GPIO 27 (LOW = agua).
 - I2C SDA21/SCL22: BH1750 y ADS1115 0x48; pH A0 y TDS A1.

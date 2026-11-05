@@ -330,7 +330,7 @@ selector de periodos y rangos por cultivo quedan como recomendaciones.
 Para la entrega de software integrado se implementa en
 `embedded/` la salida tal como se armó en la práctica Proteus. Su alcance es solo la
 bomba de recirculación (GPIO25, activo en bajo, NOR 74HCT02 con el flotador) y la
-alarma (GPIO23).
+alarma (GPIO23). *Corregido en D77: la NOR no existe en el hardware real.*
 - La decisión es local: la bomba arranca 5 s después de confirmar agua, corre de forma
   continua y se apaga de inmediato con nivel bajo.
 - Una tarea FreeRTOS de seguridad, separada de las esperas de red, es la dueña de los pines.
@@ -582,3 +582,29 @@ abiertos): sale de arcos diminutos que crea `offset2D`. Un contorno alternativo
 dejaba la computadora sin responder, así que se dejó como está; los slicers la
 reparan al importar. La cápsula `light_pod_*` ya no se usa (D72, D73). Tabla de
 piezas: `docs/PIEZAS.md`.
+
+## D77 — Bomba sin NOR: activo en alto y watchdog (2026-11-05)
+
+Corrige D65. La NOR 74HCT02 solo existió en la simulación Proteus (T9); nunca se acordó ni
+se tiene en el hardware real. La «prueba física» del 28/10 fue la bomba conectada directo a
+24 V: el módulo MOSFET y el control desde GPIO25 no se conectaron. Con el firmware de D65
+conectado directo al módulo, la bomba habría funcionado invertida (prendida sin agua y al
+arrancar).
+
+- GPIO25 pasa a **activo en alto**, directo a la entrada del módulo D4184 (MOS1 A), con
+  pull-down de 10 kΩ a GND y sin pull-up. El pin queda en alta impedancia al arrancar o
+  reiniciar, así que la bomba queda apagada sin depender del firmware.
+- El corte por nivel bajo lo hace solo la tarea `safety` (cada 20 ms, misma lógica de D65).
+  Se vigila con el watchdog de tareas (3 s, con pánico): si se cuelga, el ESP32 se reinicia.
+  El peor caso es que la bomba trabaje en seco unos segundos.
+- Prueba física pendiente: primero con una carga de prueba y después con la bomba, midiendo
+  la corriente de arranque.
+- Los documentos de la entrega T10 (28/10) describen la NOR y no se modifican; esta
+  decisión los corrige.
+- Dosificación (por implementar): las válvulas pinch SG90 solo quedan cerradas mientras el
+  servo las sostiene. Antes de automatizarla, probar que la manguera no regrese el servo sin
+  energía y agregar una liga o resorte que cierre la válvula. En firmware: cerrar todo al
+  arrancar, una válvula a la vez con tiempo máximo, marca «dosis en curso» en NVS (si sigue al
+  arrancar: alarma y dosificación bloqueada, sin repetir) y, opcional, detección de apagón en
+  el riel de 24 V (divisor a GPIO34 y capacitor de 3300–4700 µF / 35 V) para cerrar la válvula
+  abierta con la energía restante.

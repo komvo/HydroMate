@@ -1,6 +1,7 @@
 #pragma once
 // Recirculation pump decision logic, free of Arduino calls so it can be tested on a PC.
-// The hardware NOR interlock (74HCT02 with NIVEL) must block the pump independently of this code.
+// There is no hardware interlock (D77): the safety task applies this logic and a task watchdog
+// resets the ESP32 if that task stops.
 
 namespace hydromate {
 struct PumpConfig {

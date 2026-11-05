@@ -9,6 +9,7 @@
 #include <DallasTemperature.h>
 #include <Adafruit_ADS1X15.h>
 #include <math.h>
+#include <esp_task_wdt.h>
 #include <time.h>
 #include "sensor_config.h"
 #include "telemetry_sensors.h"
@@ -56,7 +57,10 @@ bool loggedAlarm = true;
 
 // Owns the pump and alarm pins. Runs in its own FreeRTOS task with higher priority than loop(),
 // so Wi-Fi/TLS/MQTT waits never delay a low-level shutdown. Its debounce is independent of telemetry.
+// Without a hardware NOR this task is the only low-level cut-off, so it is under the task watchdog.
 void safetyTask(void*) {
+  bool watched = esp_task_wdt_add(nullptr) == ESP_OK;
+  if (!watched) Serial.println("SAFETY_WDT_FAIL: tarea de seguridad sin watchdog");
   hydromate::PumpController pump({HYDROMATE_PUMP_RESTART_DELAY_MS, HYDROMATE_PUMP_ON_MS, HYDROMATE_PUMP_OFF_MS});
   bool candidate = digitalRead(FLOAT_PIN) == LOW, water = false;
   unsigned long candidateSince = millis();
@@ -68,10 +72,11 @@ void safetyTask(void*) {
     if (!candidate) water = false;
     else if (now - candidateSince >= HYDROMATE_WATER_DEBOUNCE_MS) water = true;
     bool run = HYDROMATE_PUMP_ENABLED && pump.update(now, water);
-    digitalWrite(HYDROMATE_PUMP_N_PIN, run ? LOW : HIGH);
+    digitalWrite(HYDROMATE_PUMP_PIN, run ? HIGH : LOW);
     bool alarm = !water || sensorFault || halted;
     digitalWrite(HYDROMATE_ALARM_PIN, alarm ? HIGH : LOW);
     pumpState = pump.state(); alarmOn = alarm;
+    if (watched) esp_task_wdt_reset();
     vTaskDelay(pdMS_TO_TICKS(HYDROMATE_SAFETY_PERIOD_MS));
   }
 }
@@ -225,17 +230,21 @@ void sample(const char* mode, unsigned changes, const String& requestId) {
 }
 
 void setup() {
-  // Outputs OFF before anything else; the external pull-ups also cover the reset interval.
-  digitalWrite(HYDROMATE_PUMP_N_PIN, HIGH);
-  pinMode(HYDROMATE_PUMP_N_PIN, OUTPUT);
+  // Outputs OFF before anything else; the external pull-down keeps the pump off during reset.
+  digitalWrite(HYDROMATE_PUMP_PIN, LOW);
+  pinMode(HYDROMATE_PUMP_PIN, OUTPUT);
   digitalWrite(HYDROMATE_ALARM_PIN, LOW);
   pinMode(HYDROMATE_ALARM_PIN, OUTPUT);
   Serial.begin(115200);
   pinMode(FLOAT_PIN, INPUT_PULLUP);
+  // Watch only the safety task; a panic resets the ESP32 and the pump falls to its pull-down.
+  esp_task_wdt_config_t wdt = {HYDROMATE_SAFETY_WDT_MS, 0, true};
+  if (esp_task_wdt_reconfigure(&wdt) != ESP_OK && esp_task_wdt_init(&wdt) != ESP_OK)
+    Serial.println("SAFETY_WDT_FAIL: no se pudo configurar el watchdog");
   if (xTaskCreatePinnedToCore(safetyTask, "safety", 3072, nullptr, 3, nullptr, 1) != pdPASS)
     Serial.println("SAFETY_TASK_FAIL: bomba permanece apagada");
-  Serial.printf("PUMP enabled=%d gpio=%d activo_bajo; interbloqueo fisico NOR con flotador\n",
-                HYDROMATE_PUMP_ENABLED, HYDROMATE_PUMP_N_PIN);
+  Serial.printf("PUMP enabled=%d gpio=%d activo_alto; corte por nivel solo por firmware (sin NOR)\n",
+                HYDROMATE_PUMP_ENABLED, HYDROMATE_PUMP_PIN);
   Wire.begin(21,22);
   temperatureSensor.begin();
   temperatureSensor.setResolution(10);
