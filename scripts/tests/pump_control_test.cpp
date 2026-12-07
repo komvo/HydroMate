@@ -28,5 +28,22 @@ int main() {
   wrap.update(0xFFFFF000UL, true);
   assert(!wrap.update(0xFFFFFFFFUL, true));
   assert(wrap.update(0x00000F00UL, true));
+  // Remote pause (D83): stops at once, never forces ON, low level still wins, restart delay after.
+  PumpController paused({5000, 0, 0});
+  paused.update(0, true);
+  assert(paused.update(5000, true));
+  paused.pause(6000, 10000);
+  assert(!paused.update(6000, true) && paused.state() == PumpState::PAUSED);
+  assert(!paused.update(7000, false) && paused.state() == PumpState::BLOCKED_LOW_LEVEL);
+  assert(!paused.update(8000, true) && paused.state() == PumpState::PAUSED);
+  assert(!paused.update(16000, true) && paused.state() == PumpState::WAITING_RESTART); // pause over
+  assert(!paused.update(20999, true));
+  assert(paused.update(21000, true));
+  paused.pause(22000, 60000); paused.update(22000, true);
+  paused.resume();
+  assert(!paused.update(22020, true) && paused.state() == PumpState::WAITING_RESTART);
+  PumpController dry({5000, 0, 0});
+  dry.pause(0, 1000); dry.resume();
+  assert(!dry.update(100, false)); // resume without water never runs the pump
   std::cout << "Pump start delay, low-level block, cycle and millis overflow passed\n";
 }

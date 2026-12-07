@@ -113,6 +113,9 @@ services:
         bind:
           create_host_path: false
       - mqtt_data:/mosquitto/data
+    environment:
+      # D86: reads the per-tower password lines from the API (internal route, bridge token).
+      HYDROMATE_BRIDGE_TOKEN: ${HYDROMATE_BRIDGE_TOKEN:?Set the private bridge API token}
     networks: [application]
     healthcheck:
       test: ["CMD-SHELL", "nc -z 127.0.0.1 1884"]

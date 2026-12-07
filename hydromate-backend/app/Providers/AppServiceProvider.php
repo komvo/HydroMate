@@ -37,5 +37,16 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(5)->by(strtolower((string) $request->input('email')).'|'.$request->ip()),
             Limit::perMinute(20)->by($request->ip()),
         ]);
+        // D86: public sign-up and tower self-registration; claim is per user (brute force of codes).
+        RateLimiter::for('register', fn (Request $request) => [
+            Limit::perMinute(3)->by($request->ip()), Limit::perDay(30)->by($request->ip()),
+        ]);
+        RateLimiter::for('announce', fn (Request $request) => [
+            Limit::perMinute(6)->by((string) $request->input('device_id').'|'.$request->ip()),
+            Limit::perMinute(30)->by($request->ip()),
+        ]);
+        RateLimiter::for('claim', fn (Request $request) => [
+            Limit::perMinute(10)->by((string) $request->user()?->id), Limit::perHour(60)->by((string) $request->user()?->id),
+        ]);
     }
 }

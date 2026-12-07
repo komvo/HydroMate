@@ -55,6 +55,18 @@ tocar la base. Evidencia: `docs/evidence/backup-restore-2026-11-11/`. Pendiente:
 en la VPS con datos reales y medir tiempos allí.
 
 
+## Torres sin administrador (D86) — 07/12/2026
+
+- Mosquitto ya no lee `/mosquitto/secrets/passwd` directo: su entrada lo junta con las torres
+  que da la API (`/api/internal/mqtt/passwd`) en `/mosquitto/data/passwd` y recarga con SIGHUP.
+  Necesita `HYDROMATE_BRIDGE_TOKEN` (ya está en el `.env`). El `passwd` estático sigue siendo el
+  del bridge y del usuario viejo `hydromate-device`.
+- Rutas públicas nuevas en el proxy: `/api/auth/register`, `/api/devices/announce`, `/api/devices/claim`.
+- Los comandos `hydromate:user/tower/grant` siguen sirviendo para invitar o revocar.
+- Revisar en la VPS: `docker logs --tail 20 hydromate-mosquitto-1` debe decir «Lista de torres
+  actualizada» cuando una torre se anuncia.
+
+
 ## Actualización automática — 06/12/2026
 
 La VPS ya se actualiza sola desde `main` (revisado 07/12): el timer de usuario

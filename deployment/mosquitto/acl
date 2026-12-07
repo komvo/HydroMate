@@ -1,3 +1,12 @@
+# D86: towers that announced themselves log in with username = device_id and only reach
+# their own topics. Patterns apply to every user; first, before any "user" block.
+pattern write hydromate/%u/telemetry
+pattern read hydromate/%u/ack
+pattern read hydromate/%u/commands/measure
+pattern read hydromate/%u/commands/control
+pattern write hydromate/%u/commands/result
+
+# Legacy shared user of the first tower (secrets.h), kept until it announces itself.
 user hydromate-device
 topic write hydromate/hydromate-01/telemetry
 topic read hydromate/hydromate-01/ack

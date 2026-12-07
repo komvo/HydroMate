@@ -17,6 +17,7 @@ def main():
                HYDROMATE_DB_DATABASE='hydromate', HYDROMATE_DB_USERNAME='hydromate',
                HYDROMATE_MQTT_SECRETS_DIR=str(root / 'deployment/secrets/mqtt'),
                HYDROMATE_MQTT_BRIDGE_PASSWORD='validation-bridge-only',
+               HYDROMATE_BRIDGE_TOKEN='validation-bridge-token',
                HYDROMATE_MQTT_BIND_ADDRESS='127.0.0.1', HYDROMATE_HTTPS_BIND_ADDRESS='127.0.0.1',
                HYDROMATE_HTTPS_SECRETS_DIR=str(root / 'deployment/secrets/https'),
                HYDROMATE_APP_URL='https://example.invalid:9443')

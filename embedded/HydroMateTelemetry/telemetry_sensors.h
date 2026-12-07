@@ -30,7 +30,7 @@ inline float tdsFromVoltage(float volts, float temperature, float calibration) {
 }
 
 enum Change : unsigned {
-  WATER=1, LIGHT=2, PH=4, TEMPERATURE=8, TDS=16, SENSOR_STATE=32
+  WATER=1, LIGHT=2, PH=4, TEMPERATURE=8, TDS=16, SENSOR_STATE=32, ACTUATOR=64
 };
 
 inline bool changed(float oldValue, float value, float absolute, float relative=0, float noiseFloor=0) {

@@ -125,3 +125,13 @@ No usar este dispositivo como identidad del ESP32 físico.
 Ver TELEMETRY_CONTRACT.md para unidades, reintentos, secuencia persistente, sensores
 ausentes y tiempo de recepción. Ejemplos ejecutables: tests/Fixtures/telemetry
 dentro del backend. No se añadieron campos ni cambiaron endpoints en el paso 2.
+
+## Cuentas y torres por la app (D86, 07/12/2026)
+
+| Método y ruta | Quién | Cuerpo | Respuesta |
+|---|---|---|---|
+| `POST /api/auth/register` | público (3/min por IP) | `name`, `email`, `password` (10+), `device_name` | 201 como login (token, user, devices vacío); 422 correo repetido o contraseña corta |
+| `POST /api/devices/announce` | la torre (público, 6/min) | `device_id`, `secret` (64 hex), `pop_hash` = sha256("id:código") | 200 `mqtt_username`, `mqtt_password`, `claimed`; 409 `ID_TAKEN` |
+| `POST /api/devices/claim` | usuario con token (10/min) | `device_id`, `code`, `name` opcional | 200 `{device_id, name, role: owner}`; 404 `NOT_ANNOUNCED` (reintentar); 422 `BAD_CODE` |
+| `GET /api/internal/mqtt/passwd` | Mosquitto (token del bridge; el proxy no la publica) | — | texto `id:$7$...` por torre |
+| `GET /api/version` | público | — | `{commit}` desplegado |

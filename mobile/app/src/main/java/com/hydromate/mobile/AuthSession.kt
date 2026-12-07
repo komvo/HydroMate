@@ -33,6 +33,53 @@ object AuthApi {
         }
     }
 
+    /** D86: anyone can create an account; it starts without towers until one is claimed. */
+    fun register(base: String, name: String, email: String, password: String, production: Boolean, deviceName: String): Session {
+        val body = JSONObject().put("name", name.trim()).put("email", email.trim()).put("password", password)
+            .put("device_name", deviceName.take(64))
+        val (status, json) = call(base, "/api/auth/register", "POST", null, body.toString(), production)
+        when (status) {
+            200, 201 -> return parse(json, json.getString("token"))
+            422 -> throw LoginException(firstError(json) ?: "Revisa nombre, correo y contraseña.")
+            429 -> throw LoginException("Demasiados intentos. Espera un minuto.")
+            404 -> throw LoginException("El servidor todavía no permite crear cuentas.")
+            else -> throw TelemetryHttpException(status)
+        }
+    }
+
+    /** Current profile (towers and roles) with the same token. */
+    fun me(base: String, token: String, production: Boolean): Session {
+        val (status, json) = call(base, "/api/me", "GET", token, null, production)
+        if (status != 200) throw TelemetryHttpException(status)
+        return parse(json, token)  // /me has no expiry: the caller keeps the one from sign-in
+    }
+
+    sealed class Claim {
+        data class Done(val tower: Tower) : Claim()
+        object NotAnnounced : Claim()
+        object BadCode : Claim()
+    }
+
+    /** D86: the code of the tower (the one typed for Bluetooth) makes this account its owner. */
+    fun claim(base: String, token: String, deviceId: String, code: String, name: String, production: Boolean): Claim {
+        val body = JSONObject().put("device_id", deviceId).put("code", code).put("name", name.trim().take(64))
+        val (status, json) = call(base, "/api/devices/claim", "POST", token, body.toString(), production)
+        return when {
+            status == 200 -> Claim.Done(Tower(json.getString("device_id"), json.getString("name"), json.getString("role")))
+            status == 404 && json.optString("code") == "NOT_ANNOUNCED" -> Claim.NotAnnounced
+            status == 422 && json.optString("code") == "BAD_CODE" -> Claim.BadCode
+            status == 422 -> throw LoginException(firstError(json) ?: "Datos de la torre inválidos.")
+            status == 429 -> throw LoginException("Demasiados intentos. Espera un minuto.")
+            else -> throw TelemetryHttpException(status)
+        }
+    }
+
+    internal fun firstError(json: JSONObject): String? {
+        val errors = json.optJSONObject("errors") ?: return json.optString("message").ifBlank { null }
+        val key = errors.keys().asSequence().firstOrNull() ?: return null
+        return errors.optJSONArray(key)?.optString(0)?.ifBlank { null }
+    }
+
     /** Best effort: the token is forgotten locally even if the server cannot be reached. */
     fun logout(base: String, token: String, production: Boolean) {
         runCatching { call(base, "/api/auth/logout", "POST", token, "{}", production) }

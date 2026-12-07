@@ -15,7 +15,70 @@ Guía ../docs/PUBLIC_ACCESS.md y ../docs/INTEGRATION.md; contrato v3 en docs.
 
 `HydroMateTelemetry/HydroMateTelemetry.ino` adapta el sketch original de sensores,
 que permanece intacto en `Documentos PDC/tests/PruebaSensores1.ino`.
-Además de adquirir y transmitir, gobierna **solo la bomba de recirculación y la alarma**. No maneja los canales de dosificación A/B/pH Up/pH Down.
+Además de adquirir y transmitir, gobierna la bomba de recirculación, la alarma y los
+cuatro canales de dosificación A/B/pH Up/pH Down (D80).
+
+## Control remoto (D83)
+
+- Suscribe `hydromate/{id}/commands/control` y responde en `.../commands/result`.
+- Acciones: `pump_pause` (10–1800 s), `pump_resume`, `dosing_auto`, `dose_pulse` (100 ms al
+  tope de 5 s). La tarea `safety` las aplica: la pausa solo apaga; reanudar devuelve la
+  decisión al flotador; el pulso pasa por los interbloqueos de D80 y se rechaza con `BUSY`
+  si hay otra dosis o mezcla (ya no se encola, tampoco `DOSE TEST`).
+- Una orden a la vez, ids repetidos ignorados, vigencia ≤ 35 s con NTP.
+- `HYDROMATE_REMOTE_CONTROL_ENABLED 0` rechaza todo con `REMOTE_DISABLED`.
+- Serie: `CONTROL id=... action=... ticket=...` y `CONTROL_RESULT id=... status=... reason=...`.
+- Pruebas: `pump_control_test.cpp` (pausa, nivel bajo con prioridad, reanudar sin agua) y
+  `dosing_control_test.cpp` (resultado del pulso remoto y `BUSY`).
+
+## Salida: luces de la torre (28/11)
+
+- **GPIO33, activo en alto**, a la entrada de MOS1 B. Las barras (con sus propias
+  resistencias) reciben +5 V del XL4015 #2 y MOS1 B conmuta su negativo. Ya no hay placas
+  del clip ni pulso al botón S1; MOS2 A queda libre.
+- Lógica en `lights_control.h`, probada en PC con `scripts/tests/lights_control_test.cpp`:
+  prende de `HYDROMATE_LIGHTS_ON_MIN` a `HYDROMATE_LIGHTS_OFF_MIN` (06:00–22:00, valores de
+  banco) en hora local con `HYDROMATE_LIGHTS_UTC_OFFSET_MIN` (−360, México). Un horario que
+  cruza la medianoche también funciona.
+- Sin hora de NTP queda apagada (`NO_CLOCK`). La controla `loop()`: no es salida de seguridad.
+- Serie: `LIGHT state=DAY|NIGHT|NO_CLOCK|FORCED_ON|FORCED_OFF mode=AUTO|ON|OFF on=0|1` en cada
+  cambio. Banco: `LIGHT STATUS`, `LIGHT ON`, `LIGHT OFF` y `LIGHT AUTO`; ON y OFF duran hasta
+  `LIGHT AUTO` o un reinicio.
+- `HYDROMATE_LIGHTS_ENABLED 0` deja la salida siempre apagada.
+- Límites: el estado de las luces no viaja en la telemetría ni hay orden remota. No se ha
+  probado en la estación que GPIO33 quede apagado durante el arranque.
+
+## Dosificación (D80)
+
+- Servos MG90S de giro continuo con liga de cierre (25/11): A = GPIO13, B = GPIO26,
+  pH Up = GPIO18, pH Down = GPIO19, 50 Hz. Cerrado = sin pulsos (la liga cierra, también sin
+  energía); abierto = `HYDROMATE_SERVO_OPEN_US_*` de cada canal, medido con
+  `embedded/ServoBench` (`docs/PRUEBA_VALVULAS_LIGA.md`). `HYDROMATE_SERVO_CONTINUOUS 0`
+  vuelve al modo de servos de posición (SG90).
+- Lógica en `dosing_control.h`, probada en PC con `scripts/tests/dosing_control_test.cpp`;
+  la tarea `safety` decide y mueve los servos. Interbloqueos, límites y fallas: DECISIONS D80.
+- Automático apagado por defecto; requiere `DOSE AUTO ON` y calibración vigente.
+- Comandos serie (115200, fin de línea `
+`):
+  - `DOSE STATUS` · `DOSE TEST A|B|UP|DOWN <ms>` · `DOSE RESET` · `DOSE AUTO ON|OFF`
+  - `CAL SHOW` · `CAL PH <buffer>` (dos veces) · `CAL PH SAVE` · `CAL TDS <ppm>` ·
+    `CAL CHECK PH|TDS <referencia>` · `CAL CLEAR`
+- Serie: `DOSE phase=... channel=... block=... fault=... pulses=a,b,up,down phase_ms=... uptime_ms=...`
+  en cada cambio; `DOSE_FAULT INTERRUPTED_AT_BOOT` al arrancar si quedó una dosis a medias.
+- Prueba física pendiente: `docs/PRUEBA_DOSIFICACION.md`. Calibración: `docs/CALIBRACION.md`.
+
+## Wi-Fi por Bluetooth (D61)
+
+- Alta con la app ESP BLE Provisioning (seguridad 1, código `HYDROMATE_BLE_POP` en secrets.h).
+- Se abre si no hay red, con `WIFI SETUP` por serie o con BOOT sostenido 3 s. `WIFI STATUS`,
+  `WIFI FORGET`. La red dada por Bluetooth tiene prioridad sobre `WIFI_SSID` de secrets.h.
+- Compilar con el esquema `PartitionScheme=huge_app` (3 MB de app; con Bluetooth ocupa ~1.97 MB). Pasos y pruebas:
+  `docs/PRUEBA_WIFI_BLE.md`.
+
+## Banco de servos
+
+`embedded/ServoBench/ServoBench.ino`: mueve un servo a la vez por serie (CH, US, OFF, RUN,
+OPEN, NEUTRAL, STATUS). Sin protecciones: solo para el banco, nunca en la torre.
 
 ## Salida: bomba de recirculación
 
@@ -39,7 +102,9 @@ Lógica (`pump_control.h`, probada en PC con `scripts/tests/pump_control_test.cp
 - La tarea FreeRTOS `safety` es la dueña de los pines. Corre cada 20 ms con prioridad mayor que
   `loop()`, así que las esperas de Wi-Fi/TLS/MQTT no retrasan el corte. Si no se puede crear, los
   pines quedan en apagado. Serie: `SAFETY_WDT_FAIL` si no se pudo activar el watchdog.
-- Serie: `PUMP state=RUNNING|WAITING_RESTART|BLOCKED_LOW_LEVEL|CYCLE_OFF alarm=0|1`.
+- Serie: `PUMP state=RUNNING|WAITING_RESTART|BLOCKED_LOW_LEVEL|CYCLE_OFF|PAUSED alarm=0|1`.
+- Banco (D85): `PUMP STATUS`, `PUMP PAUSE <1-1800 s>`, `PUMP RESUME` para repetir arranques al
+  medir corriente sin mover el flotador. Solo detienen o devuelven la decisión al flotador.
 
 **Límites:**
 - No hay orden remota de bomba: la decisión es local y MQTT solo pide mediciones.
@@ -53,7 +118,8 @@ Lógica (`pump_control.h`, probada en PC con `scripts/tests/pump_control_test.cp
 
 - DS18B20 GPIO 4, flotador GPIO 27 (LOW = agua).
 - I2C SDA21/SCL22: BH1750 y ADS1115 0x48; pH A0 y TDS A1.
-- pH conserva M=-5.579 y B=14.066 de la prueba previa; no es nueva calibración.
+- pH usa la calibración guardada con `CAL PH SAVE`; sin ella conserva M=-5.579 y B=14.066
+  de la prueba previa, etiquetado `ph_calibration=default`, y no se dosifica.
 - TDS: mediana de nueve tensiones, [fórmula SEN0244 del fabricante](https://wiki.dfrobot.com/sen0244) y factor configurable;
   compensación DS18B20 cuando válido. Si falta temperatura, referencia25°C,
   identificada en Android sin inventar una temperatura medida. EC no se deriva.
@@ -63,8 +129,12 @@ Lógica (`pump_control.h`, probada en PC con `scripts/tests/pump_control_test.cp
   TDS50ppm o20% (ruido mínimo10ppm). No son límites de cultivo.
 - DS18B20 se convierte asincrónicamente a10bits; diagnóstico SENSORS anuncia
   cantidad detectada en GPIO4. Si es inválido, temperature_c queda null.
-- NVS reserva secuencias por bloques de 100 y guarda un objeto pendiente antes de
-  publicar. Reintenta ese mismo objeto cada 5 s hasta ACK `stored` del integrador.
+- NVS reserva secuencias por bloques de 100. Cada muestra se guarda en la cola
+  LittleFS `/queue.bin` (D81, `offline_queue.h`, probada con `offline_queue_test.cpp`)
+  antes de publicar; se reintenta el mismo objeto cada 5 s hasta ACK `stored` y luego
+  sale la siguiente de inmediato. Política de descarte: docs/TELEMETRY_CONTRACT.md.
+- Serie: `QUEUE slots=2048 queued=N corrupt=N` al arrancar, `SAMPLE ... queued=N dropped=N`,
+  `STORED ... queued=N`, `QUEUE_EVICT sequence=... kind=0|1|2`.
 - `rejected`/`conflict` detienen envío y conservan pendiente para diagnóstico.
 - Sensores inválidos transmiten null/invalid; los demás continúan. Cero es válido
   para TDS si la conversión física está dentro de rango. Flotador no permite
@@ -72,8 +142,7 @@ Lógica (`pump_control.h`, probada en PC con `scripts/tests/pump_control_test.cp
 - MQTT recibe exclusivamente solicitudes de adquisición en
   hydromate/hydromate-01/commands/measure, con UUID/plazo; deduplica y vence de forma
   segura, sin actuar salidas. reason incluye request:UUID en la muestra solicitada.
-  Un pendiente original conserva prioridad e identidad; eventos sin red se agregan
-  para enviar el estado reciente, no un historial ilimitado de transiciones.
+  La muestra solicitada se envía antes que la cola atrasada.
 - Estado Wi-Fi se registra como código numérico sin imprimir credenciales; si no
   conecta, reintenta cada 30 s. El ESP32 requiere una red compatible con 2.4 GHz.
 - No borrar NVS ni cambiar DEVICE_ID con mensajes pendientes sin reconciliar la

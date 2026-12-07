@@ -1,4 +1,5 @@
 """Offline bridge contract checks; no MQTT, VPS or database changes."""
+import json
 import unittest
 from unittest.mock import patch, Mock
 from datetime import datetime, timezone, timedelta
@@ -41,6 +42,66 @@ class BridgeContractTest(unittest.TestCase):
         self.assertTrue(measurement_matches_payload(row, payload))
         self.assertFalse(measurement_matches_payload(row | dict(ph=0), payload))
         self.assertFalse(measurement_matches_payload(row | dict(captured_at='2026-10-14T19:00:01Z'), payload))
+
+    def test_bridge_sends_its_service_token_and_never_a_user_token_by_default(self):
+        import mqtt_bridge
+        seen = {}
+        class Response:
+            status = 200
+            def read(self, n): return b'[]'
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        def fake_urlopen(req, timeout):
+            seen.update({k.lower(): v for k, v in req.header_items()})
+            return Response()
+        with patch.dict('os.environ', {'HYDROMATE_BRIDGE_TOKEN': 'secret-bridge'}, clear=False),                 patch('mqtt_bridge.urllib.request.urlopen', fake_urlopen):
+            os_env = __import__('os').environ
+            os_env.pop('HYDROMATE_API_TOKEN', None)
+            mqtt_bridge.request('http://api:8080', 'GET', '/api/internal/measurement-requests')
+        self.assertEqual(seen['x-hydromate-bridge-token'], 'secret-bridge')
+        self.assertNotIn('authorization', seen)
+
+    def test_commands_are_published_with_closed_vocabulary_and_marked_sent(self):
+        import mqtt_bridge
+        good = dict(id='12345678-1234-1234-1234-123456789abc', device_id='hydromate-01', action='pump_pause',
+                    params=dict(seconds=60), expires_at=1030)
+        bad = [dict(good, action='pump_on'), dict(good, params=dict(seconds=60, gpio=25)),
+               dict(good, device_id='x/commands'), dict(good, expires_at=2000), dict(good, expires_at=999)]
+        calls = []
+        def fake_request(api, method, suffix, payload=None):
+            calls.append((method, suffix))
+            return (200, [good] + bad) if method == 'GET' else (200, dict(updated=1))
+        client = Mock()
+        client.publish.return_value = Mock(rc=mqtt_bridge.mqtt.MQTT_ERR_SUCCESS)
+        with patch('mqtt_bridge.request', fake_request):
+            mqtt_bridge.relay_commands(client, 'http://api:8080', clock=lambda: 1000)
+        client.publish.assert_called_once()
+        topic, body = client.publish.call_args.args
+        self.assertEqual(topic, 'hydromate/hydromate-01/commands/control')
+        self.assertEqual(json.loads(body), dict(v='hm-control-1', id=good['id'], action='pump_pause',
+                                                expires_at=1030, seconds=60))
+        self.assertIn(('POST', f"/api/internal/commands/{good['id']}/sent"), calls)
+
+    def test_command_results_must_come_from_the_same_tower(self):
+        import mqtt_bridge
+        answer = dict(v='hm-control-1', id='12345678-1234-1234-1234-123456789abc', device_id='hydromate-01',
+                      status='accepted', reason='APPLIED')
+        with patch('mqtt_bridge.request', return_value=(200, dict(updated=1))) as fake:
+            self.assertEqual(mqtt_bridge.forward_command_result('http://api:8080', 'hydromate/hydromate-01/commands/result',
+                                                                json.dumps(answer).encode()), 200)
+            fake.assert_called_once()
+            with self.assertRaises(ValueError):
+                mqtt_bridge.forward_command_result('http://api:8080', 'hydromate/other/commands/result', json.dumps(answer).encode())
+            with self.assertRaises(ValueError):
+                mqtt_bridge.forward_command_result('http://api:8080', 'hydromate/hydromate-01/commands/result', b'x' * 2000)
+            self.assertEqual(fake.call_count, 1)
+
+    def test_actuator_state_must_match_exactly_after_conflict(self):
+        actuators = dict(pump='RUNNING', alarm=False, dosing_phase='IDLE', pulses_today=[0, 0, 1, 0])
+        payload = dict(sequence=7, actuators=actuators)
+        self.assertTrue(measurement_matches_payload(dict(payload, id=1), payload))
+        self.assertFalse(measurement_matches_payload(dict(payload, actuators=dict(actuators, alarm=True)), payload))
+        self.assertFalse(measurement_matches_payload(dict(sequence=7, actuators=None), payload))
 
     def test_public_mqtt_requires_tls_and_public_api_https(self):
         for host, api in [('broker.example.org', 'https://api.example.org'), ('mosquitto', 'http://api.example.org')]:

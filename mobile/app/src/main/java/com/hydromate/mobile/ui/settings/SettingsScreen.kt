@@ -52,7 +52,8 @@ class SettingsScreen(private val ui: Components) {
                chooseEnvironment: (ConnectionEnvironment) -> Unit = {},
                session: Session? = null, currentDevice: String = "",
                login: (String, String) -> Unit = { _, _ -> }, logout: () -> Unit = {},
-               chooseAccountTower: (Tower) -> Unit = {}) = with(ui) {
+               chooseAccountTower: (Tower) -> Unit = {},
+               register: (String, String, String) -> Unit = { _, _, _ -> }, addTower: () -> Unit = {}) = with(ui) {
         environment = config.environment
         portalHeader(root, "Tu HydroMate", "Centro de conexión y preferencias", GlassSymbol.SETTINGS)
         fun field(parent: LinearLayout, title: String, value: String, id: Int,
@@ -72,18 +73,35 @@ class SettingsScreen(private val ui: Components) {
         section(root, "Cuenta")
         val account = card(root)
         if (session == null) {
-            account.addView(text("Inicia sesión para ver tus torres. Las cuentas las crea el administrador del sistema.", 14, tint = muted))
+            account.addView(text("Inicia sesión para ver tus torres, o crea tu cuenta y agrega la tuya.", 14, tint = muted))
             val email = field(account, "Correo", "", 110, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
             val password = field(account, "Contraseña", "", 111, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
             account.addView(button("Iniciar sesión", { login(email.text.toString(), password.text.toString()) }),
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+            // D86: self-service account; the towers come later with "Agregar torre".
+            account.addView(button("Crear cuenta", {
+                val form = column().apply { setPadding(dp(24), dp(8), dp(24), 0) }
+                fun input(label: String, value: String, type: Int) = EditText(context).apply {
+                    form.addView(text(label, 13, true).apply { setPadding(0, dp(10), 0, dp(2)) })
+                    inputType = type; setSingleLine(true); setText(value); form.addView(this)
+                }
+                val newName = input("Tu nombre", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS)
+                val newEmail = input("Correo", email.text.toString(), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+                val newPassword = input("Contraseña (10+ caracteres)", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+                AlertDialog.Builder(context).setTitle("Crear cuenta").setView(form)
+                    .setPositiveButton("Crear") { _, _ ->
+                        register(newName.text.toString(), newEmail.text.toString(), newPassword.text.toString())
+                    }.setNegativeButton("Cancelar", null).show()
+            }, false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         } else {
             account.addView(text(session.name, 20, true))
             account.addView(text(session.email, 14, tint = muted))
             val current = session.tower(currentDevice)
             account.addView(text(if (current == null) "La torre configurada no pertenece a tu cuenta."
                 else "${current.name} · ${current.roleTitle}", 14, true, primary).apply { setPadding(0, dp(8), 0, 0) })
-            if (session.towers.isEmpty()) account.addView(text("Tu cuenta todavía no tiene torres asignadas.", 14, tint = muted))
+            account.addView(button("Agregar torre", addTower), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+            if (session.towers.isEmpty()) account.addView(text("Todavía no tienes torres: agrega la tuya con su código y tu Wi-Fi.", 14, tint = muted)
+                .apply { setPadding(0, dp(8), 0, 0) })
             else account.addView(button("Mis torres (${session.towers.size})", {
                 AlertDialog.Builder(context).setTitle("Torres de tu cuenta")
                     .setItems(session.towers.map { "${it.name} · ${it.roleTitle}" }.toTypedArray()) { _, index -> chooseAccountTower(session.towers[index]) }

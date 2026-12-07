@@ -40,9 +40,15 @@ foreach ($taskUser in @('hydromate-device','hydromate-bridge','hydromate-test'))
 user hydromate-device
 topic write hydromate/hydromate-01/telemetry
 topic read hydromate/hydromate-01/ack
+topic read hydromate/hydromate-01/commands/measure
+topic read hydromate/hydromate-01/commands/control
+topic write hydromate/hydromate-01/commands/result
 user hydromate-bridge
 topic read hydromate/+/telemetry
 topic write hydromate/+/ack
+topic write hydromate/+/commands/measure
+topic write hydromate/+/commands/control
+topic read hydromate/+/commands/result
 user hydromate-test
 topic readwrite hydromate/+/#
 '@ | Set-Content (Join-Path $taskMqttDir 'acl')

@@ -214,6 +214,55 @@ class MainActivity : Activity() {
             }
         }
     }
+    // D86: self-service account, then towers with "Agregar torre".
+    private fun register(name: String, email: String, password: String) {
+        captureDraft()
+        val server = config.server; val environment = config.environment
+        val production = environment == ConnectionEnvironment.PRODUCTION
+        val label = "HydroMate Android · ${Build.MODEL}"
+        executor.submit {
+            val result = runCatching { AuthApi.register(server, name, email, password, production, label) }
+            runOnUiThread {
+                if (isDestroyed || isFinishing) return@runOnUiThread
+                result.onFailure { error ->
+                    val message = if (error is LoginException) error.message.orEmpty() else failure(error).kind.explanation
+                    ui.help("No se pudo crear la cuenta", message); return@runOnUiThread
+                }
+                if (config.server != server || config.environment != environment) return@runOnUiThread
+                auth.save(environment, server, result.getOrThrow())
+                render()
+                ui.help("Cuenta creada", "Ahora agrega tu torre con «Agregar torre»: necesitas su código y tu Wi-Fi de 2.4 GHz.")
+            }
+        }
+    }
+    private var addTowerFlow: AddTowerFlow? = null
+    private fun addTower() {
+        val session = auth.load(config.environment, config.server) ?: return
+        val server = config.server; val environment = config.environment
+        val production = environment == ConnectionEnvironment.PRODUCTION
+        addTowerFlow = AddTowerFlow(this, ui, executor, server, production, session.token) { tower ->
+            // Refresh the towers of the account (keeping the sign-in expiry), then show the new one.
+            executor.submit {
+                val fresh = runCatching { AuthApi.me(server, session.token, production) }.getOrNull()
+                runOnUiThread {
+                    if (isDestroyed || isFinishing || config.server != server || config.environment != environment) return@runOnUiThread
+                    val updated = (fresh ?: session.copy(towers = session.towers + tower)).copy(expiresAt = session.expiresAt)
+                    auth.save(environment, server, updated)
+                    chooseAccountTower(updated.tower(tower.deviceId) ?: tower)
+                }
+            }
+        }.also { it.start() }
+    }
+    @Deprecated("Activity result API needs AndroidX; this app uses the platform Activity")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        addTowerFlow?.onActivityResult(requestCode, resultCode)
+    }
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == AddTowerFlow.PERMISSION_REQUEST)
+            addTowerFlow?.onPermissions(grantResults.isNotEmpty() && grantResults.all { it == android.content.pm.PackageManager.PERMISSION_GRANTED })
+    }
     private fun signOut() {
         val session = auth.load(config.environment, config.server)
         val server = config.server; val production = config.environment == ConnectionEnvironment.PRODUCTION
@@ -345,7 +394,8 @@ class MainActivity : Activity() {
                     getSharedPreferences("appearance", MODE_PRIVATE).edit().putString("mode", value).apply()
                     recreate()
                 }, scenario, ::selectScenario, connections.saved(), ::selectSavedTower, ::chooseEnvironment,
-                auth.load(config.environment, config.server), config.device, ::signIn, ::signOut, ::chooseAccountTower)
+                auth.load(config.environment, config.server), config.device, ::signIn, ::signOut, ::chooseAccountTower,
+                ::register, ::addTower)
         }
         navigation.show(destination, ::navigate)
     }

@@ -9,7 +9,17 @@ class Device extends Model
 {
     public const ROLES = ['owner', 'operator', 'viewer'];
 
-    protected $fillable = ['device_id', 'name'];
+    /** MQTT usernames of the static password file; a tower can never take one of these ids. */
+    public const RESERVED_IDS = ['hydromate-bridge', 'hydromate-device'];
+
+    protected $fillable = ['device_id', 'name', 'secret_hash', 'pop_hash', 'mqtt_password_hash', 'announced_at'];
+
+    protected $hidden = ['secret_hash', 'pop_hash', 'mqtt_password_hash'];
+
+    protected function casts(): array
+    {
+        return ['announced_at' => 'datetime'];
+    }
 
     public function users(): BelongsToMany
     {
