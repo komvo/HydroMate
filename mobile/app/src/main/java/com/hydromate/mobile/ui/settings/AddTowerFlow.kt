@@ -10,6 +10,7 @@ import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
@@ -21,6 +22,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.hydromate.mobile.Tower
 import com.hydromate.mobile.provisioning.TowerSetup
+import com.hydromate.mobile.provisioning.WifiNetwork
 import com.hydromate.mobile.provisioning.WrongTowerCodeException
 import com.hydromate.mobile.ui.Components
 import java.util.concurrent.ExecutorService
@@ -48,15 +50,26 @@ class AddTowerFlow(private val activity: Activity, private val ui: Components, p
 
     private fun hasPermissions() = permissions().all { activity.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
+    // Turning the phone recreates the activity and closes these dialogs mid-setup: hold the orientation while the flow is open.
+    private var heldOrientation: Int? = null
+    private fun hold() {
+        if (heldOrientation == null) { heldOrientation = activity.requestedOrientation; activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED }
+    }
+    private fun release() {
+        heldOrientation?.let { activity.requestedOrientation = it }
+        heldOrientation = null
+    }
+
     fun start() {
-        if (adapter == null) { ui.help("Sin Bluetooth", "Este teléfono no tiene Bluetooth de bajo consumo."); return }
+        hold()
+        if (adapter == null) { release(); ui.help("Sin Bluetooth", "Este teléfono no tiene Bluetooth de bajo consumo."); return }
         if (!hasPermissions()) { activity.requestPermissions(permissions(), PERMISSION_REQUEST); return }
         if (adapter?.isEnabled != true) {
             AlertDialog.Builder(activity).setTitle("Enciende el Bluetooth")
                 .setMessage("Para agregar la torre, el teléfono le pasa el Wi-Fi por Bluetooth.")
                 .setPositiveButton("Encender") { _, _ ->
                     activity.startActivityForResult(Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE), ENABLE_REQUEST)
-                }.setNegativeButton("Cancelar", null).show()
+                }.setNegativeButton("Cancelar") { _, _ -> release() }.setCancelable(false).show()
             return
         }
         scan()
@@ -65,20 +78,22 @@ class AddTowerFlow(private val activity: Activity, private val ui: Components, p
     /** Called from the activity after the permission dialog. */
     fun onPermissions(granted: Boolean) {
         if (granted) start()
-        else ui.help("Permiso necesario", "Sin el permiso de dispositivos cercanos la app no puede encontrar la torre. Puedes darlo en Ajustes › Apps › HydroMate › Permisos.")
+        else release().also { ui.help("Permiso necesario", "Sin el permiso de dispositivos cercanos la app no puede encontrar la torre. Puedes darlo en Ajustes › Apps › HydroMate › Permisos.") }
     }
 
     fun onActivityResult(requestCode: Int, resultCode: Int) {
-        if (requestCode == ENABLE_REQUEST && resultCode == Activity.RESULT_OK) scan()
+        if (requestCode != ENABLE_REQUEST) return
+        if (resultCode == Activity.RESULT_OK) scan() else release()
     }
 
     private fun scan() {
-        val scanner = adapter?.bluetoothLeScanner ?: run { ui.help("Bluetooth apagado", "Enciende el Bluetooth y vuelve a intentarlo."); return }
+        val scanner = adapter?.bluetoothLeScanner ?: run { release(); ui.help("Bluetooth apagado", "Enciende el Bluetooth y vuelve a intentarlo."); return }
         val found = linkedMapOf<String, BluetoothDevice>()
         val names = ArrayAdapter<String>(activity, android.R.layout.simple_list_item_1, mutableListOf())
         val hint = ui.text("Buscando torres cercanas…\n\nSi no aparece: mantén el botón BOOT de la torre 3 segundos para abrir el alta.", 14)
             .apply { setPadding(ui.dp(24), ui.dp(12), ui.dp(24), ui.dp(4)) }
         var dialog: AlertDialog? = null
+        var chosen = false
         val callback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
                 val name = result.scanRecord?.deviceName ?: result.device.name ?: return
@@ -99,11 +114,12 @@ class AddTowerFlow(private val activity: Activity, private val ui: Components, p
             .setView(hint)
             .setAdapter(names) { _, index ->
                 stop.run()
+                chosen = true
                 val name = found.keys.elementAt(index)
                 askDetails(found.getValue(name), name.removePrefix(PREFIX))
             }
             .setNegativeButton("Cancelar", null)
-            .setOnDismissListener { stop.run(); main.removeCallbacks(stop) }
+            .setOnDismissListener { stop.run(); main.removeCallbacks(stop); if (!chosen) release() }
             .show()
         scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), callback)
         main.postDelayed({
@@ -117,58 +133,154 @@ class AddTowerFlow(private val activity: Activity, private val ui: Components, p
         return EditText(activity).apply { inputType = type; setSingleLine(true); setText(value); parent.addView(this) }
     }
 
-    private fun askDetails(device: BluetoothDevice, deviceId: String, code: String = "", ssid: String = "", name: String = "") {
+    /** Step 1: tower code and name. The Wi-Fi comes next, from the list the tower itself hears. */
+    private fun askDetails(device: BluetoothDevice, deviceId: String, code: String = "", name: String = "") {
         val form = ui.column().apply { setPadding(ui.dp(24), ui.dp(8), ui.dp(24), 0) }
         form.addView(ui.text("Torre $deviceId", 14))
         val codeField = field(form, "Código de la torre (etiqueta, 8+ caracteres)", code,
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
-        val ssidField = field(form, "Wi-Fi de 2.4 GHz (nombre de la red)", ssid, InputType.TYPE_CLASS_TEXT)
-        val passwordField = field(form, "Contraseña del Wi-Fi", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         val nameField = field(form, "Nombre de la torre", name.ifEmpty { "Mi torre" }, InputType.TYPE_CLASS_TEXT)
-        AlertDialog.Builder(activity).setTitle("Datos para la torre").setView(form)
-            .setPositiveButton("Agregar") { _, _ ->
-                val values = listOf(codeField, ssidField, passwordField, nameField).map { it.text.toString() }
+        AlertDialog.Builder(activity).setTitle("Datos de la torre").setView(form)
+            .setPositiveButton("Siguiente") { _, _ ->
+                val typedCode = codeField.text.toString().trim(); val typedName = nameField.text.toString().trim()
                 when {
-                    values[0].trim().length < 8 -> retry(device, deviceId, values, "El código de la torre tiene al menos 8 caracteres.")
-                    values[1].isBlank() -> retry(device, deviceId, values, "Escribe el nombre de la red Wi-Fi.")
-                    values[3].isBlank() -> retry(device, deviceId, values, "Ponle un nombre a la torre.")
-                    else -> run(device, deviceId, values[0].trim(), values[1], values[2], values[3].trim())
+                    typedCode.length < 8 -> problem("El código de la torre tiene al menos 8 caracteres.") { askDetails(device, deviceId, typedCode, typedName) }
+                    typedName.isBlank() -> problem("Ponle un nombre a la torre.") { askDetails(device, deviceId, typedCode, typedName) }
+                    else -> connect(TowerSetup(activity, server, production, token), device, deviceId, typedCode, typedName)
                 }
-            }.setNegativeButton("Cancelar", null).show()
+            }.setNegativeButton("Cancelar") { _, _ -> release() }.setCancelable(false).show()
     }
 
-    private fun retry(device: BluetoothDevice, deviceId: String, values: List<String>, message: String) {
+    private fun problem(message: String, fix: () -> Unit) {
         AlertDialog.Builder(activity).setTitle("Revisa los datos").setMessage(message)
-            .setPositiveButton("Corregir") { _, _ -> askDetails(device, deviceId, values[0], values[1], values[3]) }.show()
+            .setPositiveButton("Corregir") { _, _ -> fix() }.setCancelable(false).show()
     }
 
-    private fun run(device: BluetoothDevice, deviceId: String, code: String, ssid: String, password: String, name: String) {
+    /** Runs [work] on the executor behind a progress dialog; [done] gets the result on the main thread. */
+    private fun <T> busy(title: String, work: (progress: (String) -> Unit, cancelled: () -> Boolean) -> T,
+                         done: (Result<T>, cancelled: Boolean) -> Unit) {
         val status = TextView(activity).apply { setPadding(ui.dp(24), ui.dp(16), ui.dp(24), ui.dp(8)); textSize = 15f }
         var cancelled = false
-        val progress = AlertDialog.Builder(activity).setTitle("Agregando $name").setView(status).setCancelable(false)
+        val progress = AlertDialog.Builder(activity).setTitle(title).setView(status).setCancelable(false)
             .setNegativeButton("Cancelar") { _, _ -> cancelled = true }.show()
         executor.submit {
-            val result = runCatching {
-                TowerSetup(activity, server, production, token).run(device, deviceId, code, ssid, password, name,
-                    { text -> main.post { status.text = text } }, { cancelled })
-            }
+            val result = runCatching { work({ text -> main.post { status.text = text } }, { cancelled }) }
             main.post {
                 if (activity.isDestroyed || activity.isFinishing) return@post
                 progress.dismiss()
-                result.onSuccess { tower ->
-                    ui.help("¡Torre agregada!", "${tower.name} ya está en tu cuenta. Las lecturas aparecen en Inicio en cuanto la torre mande la primera.")
-                    added(tower)
-                }.onFailure { error ->
-                    if (cancelled) return@onFailure
-                    val message = when (error) {
-                        is WrongTowerCodeException -> "El código de la torre no es correcto. Revisa la etiqueta (o el comando serie WIFI CODE)."
-                        is java.io.IOException -> error.message ?: "Se perdió la conexión."
-                        else -> error.message ?: "Algo salió mal."
-                    }
-                    AlertDialog.Builder(activity).setTitle("No se pudo agregar la torre").setMessage(message)
-                        .setPositiveButton("Reintentar") { _, _ -> askDetails(device, deviceId, code, ssid, name) }
-                        .setNegativeButton("Cerrar", null).show()
+                done(result, cancelled)
+            }
+        }
+    }
+
+    private fun explain(error: Throwable) = when (error) {
+        is WrongTowerCodeException -> "El código de la torre no es correcto. Revisa la etiqueta (o el comando serie WIFI CODE)."
+        is java.io.IOException -> error.message ?: "Se perdió la conexión."
+        else -> error.message ?: "Algo salió mal."
+    }
+
+    private fun quit(setup: TowerSetup) {
+        executor.submit { setup.close() }
+        release()
+    }
+
+    /** Step 2: Bluetooth + code check + the tower scans for Wi-Fi. */
+    private fun connect(setup: TowerSetup, device: BluetoothDevice, deviceId: String, code: String, name: String) {
+        busy("Conectando con la torre", { progress, _ -> setup.open(device, deviceId, code, progress) }) { result, cancelled ->
+            result.onSuccess { networks ->
+                if (cancelled) quit(setup) else chooseNetwork(setup, device, deviceId, code, name, networks)
+            }.onFailure { error ->
+                setup.close()
+                if (cancelled) { release(); return@onFailure }
+                AlertDialog.Builder(activity).setTitle("No se pudo conectar con la torre").setMessage(explain(error))
+                    .setPositiveButton("Reintentar") { _, _ -> askDetails(device, deviceId, code, name) }
+                    .setNegativeButton("Cerrar") { _, _ -> release() }.setCancelable(false).show()
+            }
+        }
+    }
+
+    /** Step 3: the networks the tower hears (2.4 GHz only: its radio can't see 5 GHz). */
+    private fun chooseNetwork(setup: TowerSetup, device: BluetoothDevice, deviceId: String, code: String, name: String,
+                              networks: List<WifiNetwork>) {
+        val bars = arrayOf("▁", "▁▃", "▁▃▅", "▁▃▅▇", "▁▃▅▇█")
+        val labels = networks.map { "${it.ssid}    ${bars[it.bars]}${if (it.open) "  (abierta)" else "  🔒"}" } + "Otra red (escribir el nombre)…"
+        val hint = ui.text(if (networks.isEmpty()) "La torre no encontró redes. Acércala al módem o busca de nuevo."
+                           else "Redes que la torre alcanza a oír (solo 2.4 GHz):", 14)
+            .apply { setPadding(ui.dp(24), ui.dp(12), ui.dp(24), ui.dp(4)) }
+        var picked = false
+        AlertDialog.Builder(activity).setTitle("Elige el Wi-Fi").setView(hint)
+            .setAdapter(ArrayAdapter(activity, android.R.layout.simple_list_item_1, labels)) { _, index ->
+                picked = true
+                if (index < networks.size) askPassword(setup, device, deviceId, code, name, networks, networks[index].ssid, networks[index].open)
+                else askHidden(setup, device, deviceId, code, name, networks)
+            }
+            .setNeutralButton("Buscar de nuevo") { _, _ ->
+                picked = true
+                busy("Buscando redes", { progress, _ -> progress("La torre está buscando redes Wi-Fi…"); setup.scan() }) { result, cancelled ->
+                    result.onSuccess { if (cancelled) quit(setup) else chooseNetwork(setup, device, deviceId, code, name, it) }
+                        .onFailure { error -> if (cancelled) quit(setup) else lost(setup, device, deviceId, code, name, error) }
                 }
+            }
+            .setNegativeButton("Cancelar") { _, _ -> picked = true; quit(setup) }
+            .setOnDismissListener { if (!picked) quit(setup) }
+            .setCancelable(false).show()
+    }
+
+    /** The link dropped: start again from the code (TowerSetup reconnects on its own when sending the Wi-Fi). */
+    private fun lost(setup: TowerSetup, device: BluetoothDevice, deviceId: String, code: String, name: String, error: Throwable) {
+        setup.close()
+        AlertDialog.Builder(activity).setTitle("Se perdió la torre").setMessage(explain(error))
+            .setPositiveButton("Reintentar") { _, _ -> connect(setup, device, deviceId, code, name) }
+            .setNegativeButton("Cerrar") { _, _ -> release() }.setCancelable(false).show()
+    }
+
+    private fun askHidden(setup: TowerSetup, device: BluetoothDevice, deviceId: String, code: String, name: String, networks: List<WifiNetwork>) {
+        val form = ui.column().apply { setPadding(ui.dp(24), ui.dp(8), ui.dp(24), 0) }
+        form.addView(ui.text("Solo para redes ocultas de 2.4 GHz. Una red de 5 GHz no funciona con la torre.", 13))
+        val ssidField = field(form, "Nombre de la red", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+        AlertDialog.Builder(activity).setTitle("Otra red").setView(form)
+            .setPositiveButton("Siguiente") { _, _ ->
+                val ssid = ssidField.text.toString()
+                if (ssid.isBlank()) chooseNetwork(setup, device, deviceId, code, name, networks)
+                else askPassword(setup, device, deviceId, code, name, networks, ssid, open = false)
+            }
+            .setNegativeButton("Volver") { _, _ -> chooseNetwork(setup, device, deviceId, code, name, networks) }
+            .setCancelable(false).show()
+    }
+
+    /** Step 4: password (skipped for open networks), then send it and claim the tower. */
+    private fun askPassword(setup: TowerSetup, device: BluetoothDevice, deviceId: String, code: String, name: String,
+                            networks: List<WifiNetwork>, ssid: String, open: Boolean) {
+        if (open) { finish(setup, device, deviceId, code, name, networks, ssid, ""); return }
+        val form = ui.column().apply { setPadding(ui.dp(24), ui.dp(8), ui.dp(24), 0) }
+        val passwordField = field(form, "Contraseña de «$ssid»", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        AlertDialog.Builder(activity).setTitle("Contraseña del Wi-Fi").setView(form)
+            .setPositiveButton("Conectar") { _, _ ->
+                val password = passwordField.text.toString()
+                if (password.length < 8) problem("Las contraseñas de Wi-Fi tienen al menos 8 caracteres.") {
+                    askPassword(setup, device, deviceId, code, name, networks, ssid, open)
+                } else finish(setup, device, deviceId, code, name, networks, ssid, password)
+            }
+            .setNegativeButton("Otra red") { _, _ -> chooseNetwork(setup, device, deviceId, code, name, networks) }
+            .setCancelable(false).show()
+    }
+
+    private fun finish(setup: TowerSetup, device: BluetoothDevice, deviceId: String, code: String, name: String,
+                       networks: List<WifiNetwork>, ssid: String, password: String) {
+        busy("Agregando $name", { progress, cancelled -> setup.finish(deviceId, ssid, password, name, progress, cancelled) }) { result, cancelled ->
+            result.onSuccess { tower ->
+                release()
+                ui.help("¡Torre agregada!", "${tower.name} ya está en tu cuenta. Las lecturas aparecen en Inicio en cuanto la torre mande la primera.")
+                added(tower)
+            }.onFailure { error ->
+                if (cancelled) { quit(setup); return@onFailure }
+                val stillLinked = error is TowerSetup.Failure
+                AlertDialog.Builder(activity).setTitle("No se pudo agregar la torre").setMessage(explain(error))
+                    .setPositiveButton(if (stillLinked) "Elegir otra vez" else "Reintentar") { _, _ ->
+                        if (stillLinked) chooseNetwork(setup, device, deviceId, code, name, networks)
+                        else connect(setup, device, deviceId, code, name)
+                    }
+                    .setNegativeButton("Cerrar") { _, _ -> quit(setup) }.setCancelable(false).show()
             }
         }
     }

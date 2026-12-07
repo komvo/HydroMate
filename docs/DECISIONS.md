@@ -1191,3 +1191,17 @@ Mosquitto). Ahora:
   (10/min por usuario) → la cuenta queda **owner**. Saber el código equivale a tener la torre en la mano.
 - Límites: el código impreso es la llave; quien lo tenga puede reclamar la torre (queda como otro
   owner). Los comandos artisan siguen sirviendo para invitar operadores o viewers y para revocar.
+- **Primera prueba real (07/12/2026), lo que se corrigió:**
+  - Con el Bluetooth encendido la torre tenía **8.7 KB** libres (bloque mayor 2.9 KB) y no
+    contestaba nada por GATT; al colgar el teléfono, Bluedroid caía (`assert list_remove`). Un sketch
+    mínimo de alta en la misma placa sí respondía. Causa: el índice de la cola (33 KB) fijo en RAM.
+    Ahora el índice se crea en el heap al iniciar la cola, y el **arranque de alta** (BOOT 3 s,
+    `WIFI SETUP` o torre sin red) solo corre seguridad + Bluetooth: 45 KB libres. Al guardar la red
+    la torre se reinicia y arranca normal (cola de 2048, MQTT, anuncio).
+  - La app ya no escribe el nombre de la red: tras el código, la torre busca redes (`prov-scan`) y
+    se elige de la lista; su radio solo oye 2.4 GHz, así que una red de 5 GHz no aparece. Queda
+    «Otra red…» para redes ocultas. La pantalla no gira durante el alta (recrear la actividad
+    cerraba los diálogos) y el MTU es opcional (algunos teléfonos no reciben respuesta).
+  - El anuncio fallaba (`http=-2`): en el core 3.x `setTimeout()` es en milisegundos (6 = 6 ms) y
+    dos sesiones TLS (MQTT + HTTPS) no caben juntas. El anuncio va antes que MQTT y, si falta memoria,
+    pausa MQTT un momento. Verificado: anuncio → usuario MQTT propio (~10 s) → lecturas guardadas.

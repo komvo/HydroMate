@@ -84,4 +84,25 @@ class ProvisioningCryptoTest {
         assertEquals(WifiConfig.State.FAILED, status.state)
         assertEquals("La contraseña del Wi-Fi no es correcta.", WifiConfig.explain(status.failReason))
     }
+
+    private fun entry(ssid: String, rssi: Int, auth: Int, channel: Int) = ProtoWriter()
+        .bytes(1, ssid.toByteArray()).varint(2, channel.toLong()).varint(3, rssi.toLong()).bytes(4, ByteArray(6)).varint(5, auth.toLong())
+
+    @Test fun wifiScanRequestsAndResultsFollowWifiScanProto() {
+        // CmdScanStart: msg=0, cmd_scan_start(10){blocking=1, passive=0, group_channels=4, period_ms=120}
+        assertEquals("0800520808011000180420" + "78", WifiScan.start().hex())
+        assertEquals("08026200", WifiScan.status().hex())
+        val status = ProtoWriter().varint(1, 3).varint(2, 0).message(13, ProtoWriter().varint(1, 1).varint(2, 3)).toByteArray()
+        assertEquals(true to 3, WifiScan.parseStatus(status))
+        // Negative RSSI travels as a 10-byte varint (int32 in proto3).
+        val results = ProtoWriter().varint(1, 5).varint(2, 0).message(15, ProtoWriter()
+            .message(1, entry("Casa", -71, 3, 6)).message(1, entry("Casa", -48, 3, 11))
+            .message(1, entry("", -40, 3, 1)).message(1, entry("Cafe", -60, 0, 1))).toByteArray()
+        val tidy = WifiScan.tidy(WifiScan.parseResults(results))
+        assertEquals(listOf("Casa", "Cafe"), tidy.map { it.ssid })
+        assertEquals(-48, tidy[0].rssi)
+        assertEquals(4, tidy[0].bars)
+        assertTrue(tidy[1].open)
+        assertFalse(tidy[0].open)
+    }
 }

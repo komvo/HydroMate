@@ -55,7 +55,14 @@ La app ya hace el alta sin ESP BLE Provisioning: Más › Cuenta › **Agregar t
 |---|---|---|---|
 | 11 | Código de la torre | Monitor serie: `WIFI CODE`. | `WIFI_CODE torre=<id> codigo=XXXXXXXX` (mismo tras reiniciar). |
 | 12 | Crear cuenta | App: Crear cuenta (nombre, correo, contraseña de 10+). | Sesión abierta, sin torres. |
-| 13 | Alta completa | Torre en alta (BOOT 3 s). App: Agregar torre → elegir `<id>` → código, Wi-Fi 2.4 GHz, nombre. | Serie: `WIFI_PROV_OK`, `ANNOUNCE_OK`, `MQTT_CONNECTED`. App: «¡Torre agregada!» y la torre activa en Inicio. |
+| 13 | Alta completa | Torre en alta (BOOT 3 s o `WIFI SETUP`). App: Agregar torre → elegir `<id>` → código y nombre → elegir la red de la lista → contraseña. | Serie: `WIFI_PROV heap despues=` ≥ 40000, `WIFI_PROV_OK`, `WIFI_SETUP_DONE` (reinicio), `ANNOUNCE_OK`, `MQTT_CONNECTED`. App: «¡Torre agregada!» y la torre activa en Inicio. |
+| 13b | Lista de redes | En el paso de red. | Solo redes de 2.4 GHz que la torre oye, la más fuerte primero; «Buscar de nuevo» y «Otra red…» funcionan. |
 | 14 | Código incorrecto | Igual que 13 con otro código. | App: «El código de la torre no es correcto»; la torre sigue anunciando. |
 | 15 | Wi-Fi incorrecto | Igual que 13 con contraseña mala. | App: «La contraseña del Wi-Fi no es correcta»; se puede reintentar. |
 | 16 | Usuario MQTT propio | Tras 13, reiniciar la torre. | `ID torre=<id> ... mqtt=propio`, `MQTT_CONNECTED` sin anunciar otra vez. |
+
+Resultado 07/12/2026 (torre `hydromate-01`, Xiaomi Android 14): 13 ✔ por etapas tras las correcciones
+de D86 (memoria del arranque de alta, lista de redes, tiempo de espera del anuncio). Desde la PC
+(`bleak`): sesión con el código ✔, `prov-scan` 4 redes en 4.9 s ✔. Torre: `WIFI_PROV_OK` →
+`WIFI_SETUP_DONE` → `ANNOUNCE_OK vinculada=1` → `MQTT_FAIL code=5` (Mosquitto cargando la contraseña)
+→ `MQTT_CONNECTED` → `STORED`. Falta repetir 13 completa desde la app con este firmware.

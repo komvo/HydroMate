@@ -67,5 +67,8 @@ class ProtoMessage(bytes: ByteArray) {
 
     fun message(field: Int): ProtoMessage? = bytes(field)?.let(::ProtoMessage)
 
+    /** Every occurrence of a repeated message field, in order. */
+    fun messages(field: Int): List<ProtoMessage> = fields[field].orEmpty().filterIsInstance<ByteArray>().map(::ProtoMessage)
+
     fun has(field: Int) = fields.containsKey(field)
 }

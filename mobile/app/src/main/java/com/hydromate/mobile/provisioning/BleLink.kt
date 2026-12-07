@@ -19,6 +19,7 @@ class BleLink private constructor(private val gatt: BluetoothGatt, private val e
     private sealed class Event {
         data class State(val connected: Boolean, val status: Int) : Event()
         data class Done(val status: Int, val value: ByteArray? = null) : Event()
+        data class Mtu(val mtu: Int, val status: Int) : Event()
     }
 
     private val endpoints = mutableMapOf<String, BluetoothGattCharacteristic>()
@@ -33,7 +34,7 @@ class BleLink private constructor(private val gatt: BluetoothGatt, private val e
                 override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
                     events.put(Event.State(newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS, status))
                 }
-                override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) { events.put(Event.Done(status)) }
+                override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) { events.put(Event.Mtu(mtu, status)) }
                 override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) { events.put(Event.Done(status)) }
                 override fun onCharacteristicWrite(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
                     events.put(Event.Done(status))
@@ -59,8 +60,11 @@ class BleLink private constructor(private val gatt: BluetoothGatt, private val e
             try {
                 val state = events.poll(20, TimeUnit.SECONDS) as? Event.State
                 if (state?.connected != true) throw java.io.IOException("La torre no respondió por Bluetooth. Acércate y vuelve a intentar.")
-                // Bigger packets: the answers fit in one read. A refusal keeps the default (Android splits writes).
-                if (gatt.requestMtu(256)) link.await()
+                // Bigger packets are only an optimization: some phones never answer the MTU request
+                // (the first test waited 15 s for it and gave up). Wait briefly, then go on; Android
+                // splits long writes and reads on its own at the default size.
+                Thread.sleep(600)  // let the connection-parameter update settle first
+                if (gatt.requestMtu(256)) link.awaitMtu()
                 if (!gatt.discoverServices()) throw java.io.IOException("No se pudieron leer los servicios de la torre.")
                 link.await(expectSuccess = true)
                 link.mapEndpoints()
@@ -71,10 +75,24 @@ class BleLink private constructor(private val gatt: BluetoothGatt, private val e
         }
     }
 
+    private fun awaitMtu() {
+        val until = System.currentTimeMillis() + 3000
+        while (true) {
+            val left = until - System.currentTimeMillis()
+            if (left <= 0) return
+            when (val event = events.poll(left, TimeUnit.MILLISECONDS)) {
+                null, is Event.Mtu -> return
+                is Event.State -> if (!event.connected) throw java.io.IOException("Se cortó el Bluetooth con la torre.")
+                is Event.Done -> Unit
+            }
+        }
+    }
+
     private fun await(expectSuccess: Boolean = false): Event.Done {
         while (true) {
             when (val event = events.poll(TIMEOUT_S, TimeUnit.SECONDS)) {
                 null -> throw java.io.IOException("La torre dejó de responder por Bluetooth.")
+                is Event.Mtu -> Unit  // a late MTU answer is not the reply being waited for
                 is Event.State -> if (!event.connected) throw java.io.IOException("Se cortó el Bluetooth con la torre.")
                 is Event.Done -> {
                     if (expectSuccess && event.status != BluetoothGatt.GATT_SUCCESS)
@@ -113,8 +131,21 @@ class BleLink private constructor(private val gatt: BluetoothGatt, private val e
         return await(expectSuccess = true).value ?: ByteArray(0)
     }
 
+    /** Disconnects and waits (briefly) for the link to drop before freeing it: a clean goodbye for the tower. */
     override fun close() {
+        if (closed) return
+        closed = true
         runCatching { gatt.disconnect() }
+        val until = System.currentTimeMillis() + 2000
+        while (true) {
+            val left = until - System.currentTimeMillis()
+            if (left <= 0) break
+            val event = events.poll(left, TimeUnit.MILLISECONDS) ?: break
+            if (event is Event.State && !event.connected) break
+        }
         runCatching { gatt.close() }
     }
+
+    @Volatile private var closed = false
+    val isOpen get() = !closed
 }

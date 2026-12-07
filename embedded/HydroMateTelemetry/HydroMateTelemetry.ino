@@ -48,7 +48,11 @@ BH1750 lightSensor;
 Adafruit_ADS1115 ads;
 Preferences storage;
 typedef hydromate::QueueIndex<HYDROMATE_QUEUE_SLOTS> QueueIndexType;
-QueueIndexType queueIndex;
+// On the heap, created by queueBegin(): a Bluetooth setup boot never creates it and gives those
+// ~33 KB to the Bluetooth stack (with the index in RAM it had 8 KB left and answered nothing).
+QueueIndexType* queueIndex = nullptr;
+// A macro, not a function: a function here would move the Arduino prototypes above the types they use.
+#define queuedCount() (queueIndex ? queueIndex->size() : size_t(0))
 const char* const QUEUE_PATH = "/queue.bin";
 WiFiClient plain;
 WiFiClientSecure secure;
@@ -292,7 +296,8 @@ bool queueWriteSlot(uint16_t slot, const uint8_t* data, size_t length) {
 
 bool queueRemove(uint64_t sequence) {
   uint16_t slot;
-  if (!queueIndex.remove(sequence, &slot)) return false;
+  if (!queueIndex) return false;
+  if (!queueIndex->remove(sequence, &slot)) return false;
   uint8_t freeMark = hydromate::SLOT_FREE;
   return queueWriteSlot(slot, &freeMark, 1);
 }
@@ -310,39 +315,42 @@ bool queueBegin() {
   }
   File file = LittleFS.open(QUEUE_PATH, "r");
   if (!file || file.size() != HYDROMATE_QUEUE_SLOTS * hydromate::SLOT_SIZE) return false;
-  queueIndex.clear();
+  if (!queueIndex) queueIndex = new (std::nothrow) QueueIndexType();
+  if (!queueIndex) return false;
+  queueIndex->clear();
   uint8_t data[hydromate::SLOT_SIZE];
   unsigned corrupt = 0;
   for (uint16_t slot = 0; slot < HYDROMATE_QUEUE_SLOTS; ++slot) {
     if (file.read(data, sizeof(data)) != sizeof(data)) { file.close(); return false; }
     hydromate::SampleRecord record;
     if (hydromate::decodeSlot(data, record))
-      queueIndex.insert(record.sequence, slot, hydromate::kindOf(record), record.dropped);
+      queueIndex->insert(record.sequence, slot, hydromate::kindOf(record), record.dropped);
     else if (data[0] != hydromate::SLOT_FREE) ++corrupt;
   }
   file.close();
   Serial.printf("QUEUE slots=%u queued=%u corrupt=%u\n", static_cast<unsigned>(HYDROMATE_QUEUE_SLOTS),
-                static_cast<unsigned>(queueIndex.size()), corrupt);
+                static_cast<unsigned>(queuedCount()), corrupt);
   return true;
 }
 
 // Writes a new sample; when full, evicts by priority and carries the loss count forward.
 bool queueAppend(hydromate::SampleRecord& record) {
   uint16_t lost = 0;
-  while (queueIndex.full()) {
+  if (!queueIndex) return false;
+  while (queueIndex->full()) {
     QueueIndexType::Entry victim;
-    if (!queueIndex.victim(victim, pending.isEmpty() ? 0 : pendingSequence)) return false;
+    if (!queueIndex->victim(victim, pending.isEmpty() ? 0 : pendingSequence)) return false;
     if (!queueRemove(victim.sequence)) return false;
     lost += 1 + victim.dropped;
     Serial.printf("QUEUE_EVICT sequence=%llu kind=%u\n", victim.sequence, victim.kind);
   }
   record.dropped += lost;
-  int slot = queueIndex.freeSlot();
+  int slot = queueIndex->freeSlot();
   if (slot < 0) return false;
   uint8_t data[hydromate::SLOT_SIZE];
   hydromate::encodeSlot(record, data);
   if (!queueWriteSlot(static_cast<uint16_t>(slot), data, sizeof(data))) return false;
-  return queueIndex.insert(record.sequence, static_cast<uint16_t>(slot), hydromate::kindOf(record), record.dropped);
+  return queueIndex->insert(record.sequence, static_cast<uint16_t>(slot), hydromate::kindOf(record), record.dropped);
 }
 
 const char* const MODE_NAMES[] = {"startup", "periodic_poc", "sensor_change", "requested"};
@@ -409,7 +417,8 @@ String recordJson(const hydromate::SampleRecord& r) {
 // Puts the next record to send (requested first, else oldest) in `pending`.
 void loadNextPending() {
   QueueIndexType::Entry entry;
-  while (pending.isEmpty() && queueIndex.next(entry)) {
+  if (!queueIndex) return;
+  while (pending.isEmpty() && queueIndex->next(entry)) {
     hydromate::SampleRecord record;
     if (queueReadSlot(entry.slot, record) && record.sequence == entry.sequence) {
       pending = recordJson(record);
@@ -578,7 +587,7 @@ void received(char* topic, byte* data, unsigned int length) {
     if (!removed) { halt("No se pudo retirar la muestra de la cola"); return; }
     legacyPending = false;
     Serial.printf("STORED sequence=%llu queued=%u uptime_ms=%lu\n", pendingSequence,
-                  static_cast<unsigned>(queueIndex.size()), millis());
+                  static_cast<unsigned>(queuedCount()), millis());
     pending = "";
     loadNextPending();
     lastRetry = millis() - RETRY_MS; // drain the backlog without waiting for the retry period
@@ -677,7 +686,7 @@ void sample(uint8_t mode, unsigned changes, const String& requestId) {
   }
   baseline=current; haveBaseline=true; eventChanges=0; lastSample=millis();
   Serial.printf("SAMPLE sequence=%llu mode=%s queued=%u dropped=%u uptime_ms=%lu\n", record.sequence, MODE_NAMES[mode],
-                static_cast<unsigned>(queueIndex.size()), record.dropped, millis());
+                static_cast<unsigned>(queuedCount()), record.dropped, millis());
   // A requested sample jumps ahead of the backlog; the one in flight is resent later unchanged.
   if (mode == hydromate::MODE_REQUESTED && !legacyPending) pending = "";
   loadNextPending();
@@ -717,8 +726,10 @@ void startProvisioning() {
   static String name = String("PROV_") + deviceId;  // la app filtra por el prefijo PROV_
   static uint8_t uuid[16] = {0xb4, 0xdf, 0x5a, 0x1c, 0x3f, 0x6b, 0xf4, 0xbf, 0xea, 0x4a, 0x82, 0x03, 0x04, 0x90, 0x1a, 0x02};
   provisioning = true;
-  WiFiProv.beginProvision(NETWORK_PROV_SCHEME_BLE, NETWORK_PROV_SCHEME_HANDLER_FREE_BLE, NETWORK_PROV_SECURITY_1,
+  Serial.printf("WIFI_PROV heap antes=%u\n", ESP.getFreeHeap());
+  WiFiProv.beginProvision(NETWORK_PROV_SCHEME_BLE, NETWORK_PROV_SCHEME_HANDLER_FREE_BTDM, NETWORK_PROV_SECURITY_1,
                           blePop.c_str(), name.c_str(), nullptr, uuid, true);
+  Serial.printf("WIFI_PROV heap despues=%u\n", ESP.getFreeHeap());
   Serial.printf("WIFI_PROV dispositivo=%s; pedir en la app el codigo de la torre (WIFI CODE lo muestra)\n", name.c_str());
 }
 
@@ -727,6 +738,8 @@ void startProvisioning() {
 // solo en NVS) y el hash de su código; recibe su propio usuario MQTT (= deviceId). La app, con el
 // mismo código, la reclama para la cuenta del usuario. Sin respuesta, reintenta cada minuto.
 bool announceNeeded = false;
+bool setupBoot = false;            // this boot only serves the Bluetooth setup (see setup())
+unsigned long setupSavedAt = 0;    // when the new Wi-Fi was saved in a setup boot
 unsigned long lastAnnounce = 0;
 bool announceTried = false;
 
@@ -788,8 +801,16 @@ int postJson(const String& url, const String& payload, String& answer) {
   WiFiClientSecure tls;
   WiFiClient lan;
   Client* client = &lan;
-  if (https) { tls.setCACert(MQTT_ROOT_CA); tls.setTimeout(6); client = &tls; }
-  if (!client->connect(host.c_str(), port)) return -2;
+  // Milliseconds in core 3.x: setTimeout(6) gave up after 6 ms and every announce failed (http=-2).
+  lan.setTimeout(8000);
+  if (https) { tls.setCACert(MQTT_ROOT_CA); tls.setTimeout(8000); tls.setHandshakeTimeout(15); client = &tls; }
+  if (!client->connect(host.c_str(), port)) {
+    char reason[96] = "";
+    if (https) tls.lastError(reason, sizeof(reason));
+    Serial.printf("HTTP_CONNECT_FAIL host=%s port=%u tls=%d heap=%u bloque=%u error=%s\n", host.c_str(), port, https,
+                  ESP.getFreeHeap(), heap_caps_get_largest_free_block(MALLOC_CAP_8BIT), reason);
+    return -2;
+  }
   // HTTP/1.0: the proxy then never answers with chunked encoding.
   client->print(String("POST ") + path + " HTTP/1.0\r\nHost: " + hostPort + "\r\nContent-Type: application/json\r\n"
                 "Accept: application/json\r\nConnection: close\r\nContent-Length: " + payload.length() + "\r\n\r\n" + payload);
@@ -836,6 +857,12 @@ void serviceAnnounce(unsigned long now, bool clockReady) {
   if (announceTried && now - lastAnnounce < 60000) return;
   announceTried = true;
   lastAnnounce = now;
+  // Two TLS sessions (MQTT + HTTPS) don't fit in the heap ("Generic error", 34 KB largest block):
+  // drop MQTT for the moment of the announce; it reconnects on its own (with the new user).
+  if (mqtt.connected() && heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) < 48000) {
+    Serial.println("ANNOUNCE: MQTT pausado para liberar memoria TLS");
+    mqtt.disconnect();
+  }
   announce();
 }
 
@@ -863,6 +890,7 @@ void serviceWifi(unsigned long now) {
   if (provisioned) {
     provisioned = false;
     storage.putBool("wifible", true);
+    if (setupBoot) setupSavedAt = millis() | 1;
     // Recién dada de alta: anunciarse ya, para que la app la pueda vincular a la cuenta.
     announceNeeded = true; announceTried = false;
   }
@@ -879,6 +907,8 @@ void wifiCommand(const String& arg) {
                   WiFi.RSSI(), WiFi.localIP().toString().c_str(),
                   storage.getBool("wifible", false) ? "bluetooth" : (strlen(WIFI_SSID) ? "secrets" : "ninguno"),
                   static_cast<bool>(provisioning));
+    Serial.printf("WIFI heap libre=%u minimo=%u bloque=%u\n", ESP.getFreeHeap(), ESP.getMinFreeHeap(),
+                  heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
   } else if (arg == "CODE") {
     // Código que pide la app al agregar la torre (también sirve con ESP BLE Provisioning).
     Serial.printf("WIFI_CODE torre=%s codigo=%s\n", deviceId.c_str(), blePop.c_str());
@@ -946,6 +976,14 @@ void setup() {
   if (!storage.begin("hmtelemetry", false)) { halt("NVS no disponible"); return; }
   if (!reserveRange()) { halt("Reserva NVS fallida"); return; }
   loadIdentity();
+  if (HYDROMATE_BLE_PROVISIONING && blePop.length() >= 8 &&
+      (storage.getBool("wifireprov", false) || (!storage.getBool("wifible", false) && !strlen(WIFI_SSID)))) {
+    // D86 setup boot: only safety (own task) and Bluetooth. No queue, MQTT or sampling, so the
+    // Bluetooth stack has memory to answer. Once the Wi-Fi is saved, restart into a normal boot.
+    setupBoot = true;
+    startWifi();
+    return;
+  }
   pending = storage.getString("pending", "");
   lastRequestId=storage.getString("lastreq", "");
   if (!pending.isEmpty()) {
@@ -1235,6 +1273,17 @@ void loop() {
   pollSerial();
   updateLights();
   serviceWifi(millis());
+  if (setupBoot) {
+    // Restart when Bluetooth closes (the app already read CONNECTED), or 30 s after saving.
+    if (setupSavedAt && (!provisioning || millis() - setupSavedAt > 30000)) {
+      Serial.println("WIFI_SETUP_DONE: red guardada; reinicio normal");
+      Serial.flush();
+      delay(200);
+      ESP.restart();
+    }
+    delay(20);
+    return;
+  }
   if (halted) { delay(50); return; }
   unsigned long now = millis();
   bool rawWater=digitalRead(FLOAT_PIN)==LOW;
@@ -1257,7 +1306,9 @@ void loop() {
     Serial.println("WIFI_RETRY");
   }
   bool clockReady = !MQTT_TLS || time(nullptr) >= 1704067200;
-  if (WiFi.status() == WL_CONNECTED && !mqtt.connected() && now-lastConnect >= RETRY_MS && clockReady) {
+  // The first announce goes before MQTT: it hands out this tower's own MQTT user.
+  bool announceFirst = announceNeeded && !announceTried;
+  if (WiFi.status() == WL_CONNECTED && !mqtt.connected() && now-lastConnect >= RETRY_MS && clockReady && !announceFirst) {
     lastConnect = now;
     String clientId = String("hm-") + deviceId;
     // D86: its own user from the server; the shared secrets.h user only until the first announce.
@@ -1287,7 +1338,7 @@ void loop() {
     sampleRequestId=""; Serial.println("SAMPLE_REQUEST expired; no fabricated response");
   }
   // Sampling no longer waits for the previous ACK (D81): every sample goes to the queue.
-  unsigned long periodic=hydromate::periodicInterval(queueIndex.size(),mqtt.connected(),SAMPLE_MS,HYDROMATE_OFFLINE_PERIODIC_MS);
+  unsigned long periodic=hydromate::periodicInterval(queuedCount(),mqtt.connected(),SAMPLE_MS,HYDROMATE_OFFLINE_PERIODIC_MS);
   if (clockReady && haveSnapshot) {
     if (!sampleRequestId.isEmpty()) {
       if (now-requestStarted>=200) {

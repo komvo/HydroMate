@@ -101,3 +101,46 @@ object WifiConfig {
         else -> "La torre no pudo conectarse a esa red."
     }
 }
+
+/** A network the tower itself can hear (the ESP32 radio only does 2.4 GHz, so 5 GHz never shows up). */
+data class WifiNetwork(val ssid: String, val rssi: Int, val auth: Int, val channel: Int) {
+    val open get() = auth == 0
+    /** 0..4 bars for the list. */
+    val bars get() = when { rssi >= -55 -> 4; rssi >= -65 -> 3; rssi >= -75 -> 2; rssi >= -85 -> 1; else -> 0 }
+}
+
+/** Messages of the "prov-scan" endpoint (wifi_scan.proto of wifi_provisioning). */
+object WifiScan {
+    /** CmdScanStart: blocking, active scan, 4 channels per group with 120 ms gaps so Bluetooth keeps breathing. */
+    fun start(): ByteArray = ProtoWriter().varint(1, 0)
+        .message(10, ProtoWriter().varint(1, 1).varint(2, 0).varint(3, 4).varint(4, 120)).toByteArray()
+
+    fun status(): ByteArray = ProtoWriter().varint(1, 2).message(12, ProtoWriter()).toByteArray()
+
+    fun results(start: Int, count: Int): ByteArray = ProtoWriter().varint(1, 4)
+        .message(14, ProtoWriter().varint(1, start.toLong()).varint(2, count.toLong())).toByteArray()
+
+    private fun check(bytes: ByteArray, expectedType: Long): ProtoMessage {
+        val message = ProtoMessage(bytes)
+        if (message.long(1) != expectedType) throw java.io.IOException("Respuesta de la torre inesperada.")
+        if (message.long(2) != 0L) throw java.io.IOException("La torre no pudo buscar redes (estado ${message.long(2)}).")
+        return message
+    }
+
+    fun checkStarted(bytes: ByteArray) { check(bytes, 1) }
+
+    /** RespScanStatus: (finished, result count). */
+    fun parseStatus(bytes: ByteArray): Pair<Boolean, Int> {
+        val resp = check(bytes, 3).message(13) ?: return false to 0
+        return (resp.long(1) != 0L) to resp.long(2).toInt()
+    }
+
+    fun parseResults(bytes: ByteArray): List<WifiNetwork> =
+        (check(bytes, 5).message(15)?.messages(1) ?: emptyList()).map {
+            WifiNetwork(it.bytes(1)?.toString(Charsets.UTF_8)?.trimEnd('\u0000') ?: "", it.long(3).toInt(), it.long(5).toInt(), it.long(2).toInt())
+        }
+
+    /** One entry per name, strongest signal first; hidden networks (no name) are left out. */
+    fun tidy(all: List<WifiNetwork>): List<WifiNetwork> = all.filter { it.ssid.isNotBlank() }
+        .groupBy { it.ssid }.map { (_, same) -> same.maxBy { it.rssi } }.sortedByDescending { it.rssi }
+}
