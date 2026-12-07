@@ -25,7 +25,9 @@ enum class FailureKind(val title: String, val explanation: String) {
     TIMEOUT("El servidor está tardando", "La consulta no terminó a tiempo. Puedes volver a intentarlo."),
     NETWORK("No pudimos acceder al servidor", "Revisa el servidor y la conexión USB o Wi-Fi del teléfono."),
     INVALID("No pudimos interpretar las lecturas", "La respuesta está incompleta o no coincide con esta torre. No mostramos valores dudosos."),
-    AUTH("El servidor requiere autorización", "Esta versión no tiene acceso autenticado. Revisa la configuración del servidor."),
+    AUTH("Inicia sesión", "Tu sesión no existe o venció. Entra con tu cuenta en Ajustes › Cuenta."),
+    ROLE("Tu acceso es de solo lectura", "Puedes ver esta torre, pero pedir lecturas o controlar requiere el rol de operador o propietario."),
+    TOWER("Torre no disponible", "Tu cuenta no tiene acceso a esta torre o todavía no tiene telemetría. Elige una torre de tu cuenta en Ajustes."),
     PARAMETERS("Revisa la conexión configurada", "El servidor rechazó los parámetros de consulta."),
     SERVER("El servicio no está disponible", "El servidor respondió con un error. Vuelve a intentarlo más tarde."),
     ADDRESS("Revisa la dirección del servidor", "Introduce una dirección base y una torre válidas en Ajustes.")
@@ -45,7 +47,9 @@ fun failure(error: Throwable): ReadingState.Failed {
         is AcquisitionUnavailableException -> FailureKind.REQUEST_UNAVAILABLE
         is SocketTimeoutException -> FailureKind.TIMEOUT
         is TelemetryHttpException -> when (error.status) {
-            401, 403 -> FailureKind.AUTH
+            401 -> FailureKind.AUTH
+            403 -> FailureKind.ROLE
+            404 -> FailureKind.TOWER
             422 -> FailureKind.PARAMETERS
             429 -> FailureKind.RATE_LIMIT
             else -> FailureKind.SERVER

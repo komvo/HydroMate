@@ -21,8 +21,14 @@ def log(event, **fields):
 
 def request(api, method, suffix, payload=None):
     data = json.dumps(payload, allow_nan=False).encode() if payload is not None else None
-    req = urllib.request.Request(api + suffix, data=data, method=method,
-                                 headers={'Accept': 'application/json', 'Content-Type': 'application/json'})
+    headers = {'Accept': 'application/json', 'Content-Type': 'application/json'}
+    # H-12: the bridge authenticates with its own service token (never a user token).
+    if os.getenv('HYDROMATE_BRIDGE_TOKEN'):
+        headers['X-HydroMate-Bridge-Token'] = os.environ['HYDROMATE_BRIDGE_TOKEN']
+    # Verification scripts that read app routes use a user token from POST /api/auth/login.
+    if os.getenv('HYDROMATE_API_TOKEN'):
+        headers['Authorization'] = 'Bearer ' + os.environ['HYDROMATE_API_TOKEN']
+    req = urllib.request.Request(api + suffix, data=data, method=method, headers=headers)
     try:
         response = urllib.request.urlopen(req, timeout=8)
     except urllib.error.HTTPError as error:
@@ -107,6 +113,55 @@ def relay_sample_requests(client, api, sent, clock=time.monotonic):
         del sent[identity]
 
 
+UUID = r'[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'
+# hm-control-1 (D83): closed vocabulary; any other key or action is dropped, never published.
+COMMAND_FIELDS = {'pump_pause': {'seconds'}, 'pump_resume': set(), 'dosing_auto': {'enabled'},
+                  'dose_pulse': {'channel', 'ms'}}
+
+
+def relay_commands(client, api, clock=time.time):
+    """Publish pending remote commands once; the API marks them sent. The ESP32 deduplicates by id."""
+    status, items = request(api, 'GET', '/api/internal/commands')
+    if status == 404:  # previous backend during rollout
+        return
+    if status != 200 or not isinstance(items, list) or len(items) > 50:
+        raise ValueError('invalid command list response')
+    now = clock()
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        device, identity, action = item.get('device_id'), item.get('id'), item.get('action')
+        params, expires = item.get('params'), item.get('expires_at')
+        if not isinstance(device, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,64}', device):
+            continue
+        if not isinstance(identity, str) or not re.fullmatch(UUID, identity) or action not in COMMAND_FIELDS:
+            continue
+        if not isinstance(params, dict) or set(params) != COMMAND_FIELDS[action]:
+            continue
+        if type(expires) is not int or not 0 < expires - now <= 35:
+            continue
+        body = json.dumps(dict(params, v='hm-control-1', id=identity, action=action, expires_at=expires))
+        result = client.publish(f'hydromate/{device}/commands/control', body, qos=1, retain=False)
+        if result.rc == mqtt.MQTT_ERR_SUCCESS:
+            request(api, 'POST', f'/api/internal/commands/{identity}/sent', {})
+            log('command_published', device=device, command_id=identity, action=action)
+
+
+def forward_command_result(api, topic, raw):
+    """Store the ESP32 answer from hydromate/{device}/commands/result; returns the API status."""
+    match = re.fullmatch(r'hydromate/([A-Za-z0-9_-]{1,64})/commands/result', topic)
+    if not match or len(raw) > 1024:
+        raise ValueError('invalid command result topic or size')
+    payload = json.loads(raw, parse_constant=lambda _: (_ for _ in ()).throw(ValueError('nonfinite')))
+    identity = payload.get('id') if isinstance(payload, dict) else None
+    if payload.get('device_id') != match.group(1) or not isinstance(identity, str) or not re.fullmatch(UUID, identity):
+        raise ValueError('command result identity mismatch')
+    status, _ = request(api, 'POST', f'/api/internal/commands/{identity}/result', payload)
+    log('command_result', device=match.group(1), command_id=identity, status=status,
+        outcome=payload.get('status'), reason=payload.get('reason'))
+    return status
+
+
 def run(args):
     validate_transport(args)
     args.state.parent.mkdir(parents=True, exist_ok=True)
@@ -125,6 +180,7 @@ def run(args):
         log('mqtt_connected', code=str(reason_code))
         if reason_code == 0:
             client.subscribe('hydromate/+/telemetry', qos=1)
+            client.subscribe('hydromate/+/commands/result', qos=1)
 
     def message(client, userdata, msg):
         try:
@@ -152,9 +208,21 @@ def run(args):
                 except (OSError, ValueError) as error:
                     log('sample_requests_unavailable', error_type=type(error).__name__)
                     last_requests_poll += 4
+                try:
+                    relay_commands(client, args.api)
+                except (OSError, ValueError) as error:
+                    log('commands_unavailable', error_type=type(error).__name__)
             try:
                 msg = incoming.get(timeout=.2)
             except queue.Empty:
+                msg = None
+            if msg is not None and msg.topic.endswith('/commands/result'):
+                try:
+                    forward_command_result(args.api, msg.topic, msg.payload)
+                except (OSError, ValueError, TypeError, AttributeError, UnicodeError) as error:
+                    log('invalid_command_result', detail=str(error))
+                if msg.qos:
+                    client.ack(msg.mid, msg.qos)
                 msg = None
             if msg is not None:
                 try:
@@ -196,7 +264,7 @@ def run(args):
                     outcome = 'stored'
                 elif status == 409:
                     query = urllib.parse.urlencode(dict(device_id=device, sequence=seq, limit=1))
-                    code, rows = request(args.api, 'GET', '/api/measurements?' + query)
+                    code, rows = request(args.api, 'GET', '/api/internal/measurements?' + query)
                     existing = next((r for r in rows if r['sequence'] == seq), None) if code == 200 and isinstance(rows, list) else None
                     # Conflict is success only if the persisted content is identical.
                     outcome = 'stored' if existing and measurement_matches_payload(existing, payload) else 'conflict'

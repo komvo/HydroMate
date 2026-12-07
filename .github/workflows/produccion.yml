@@ -1,0 +1,110 @@
+name: Produccion
+
+# Las pruebas corren en cualquier rama. La VPS ya se actualiza sola desde main: el timer
+# hydromate-deploy de deploy-hydromate revisa main cada 2 minutos y corre el despliegue.
+# Este workflow avisa si main tiene pruebas rotas y confirma que la VPS tomo el commit.
+on:
+  push:
+    paths:
+      - "hydromate-backend/**"
+      - "scripts/mqtt_bridge.py"
+      - "scripts/Dockerfile.bridge"
+      - "scripts/docker-bridge-entrypoint.sh"
+      - "scripts/requirements-mqtt.txt"
+      - "deployment/**"
+      - "compose.production.yml"
+      - ".github/workflows/produccion.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: produccion-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_sqlite, mbstring, zip
+          coverage: none
+      - name: Pruebas del backend
+        working-directory: hydromate-backend
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          cp .env.example .env
+          php artisan key:generate
+          php artisan test
+
+  pruebas-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-bookworm
+        env:
+          POSTGRES_DB: hydromate
+          POSTGRES_USER: hydromate
+          POSTGRES_PASSWORD: prueba
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hydromate -d hydromate"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_pgsql, mbstring, zip
+          coverage: none
+      - name: Migraciones en PostgreSQL 16 (como en la VPS)
+        working-directory: hydromate-backend
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: hydromate
+          DB_USERNAME: hydromate
+          DB_PASSWORD: prueba
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          cp .env.example .env
+          php artisan key:generate
+          php artisan migrate --force
+
+  imagenes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Construir las imagenes de produccion
+        run: |
+          docker build --target production -t hydromate-api:ci hydromate-backend
+          docker build -t hydromate-bridge:ci -f scripts/Dockerfile.bridge scripts
+          docker build -t hydromate-mosquitto:ci deployment/mosquitto
+
+  # Confirma que la VPS tomo la version nueva. Solo en main y si existe la variable HYDROMATE_URL
+  # (Settings > Secrets and variables > Actions > Variables), p. ej. https://host:9443
+  revisar-servidor:
+    needs: [pruebas, pruebas-postgres, imagenes]
+    if: ${{ github.ref == 'refs/heads/main' && vars.HYDROMATE_URL != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Esperar a que el servidor corra el commit nuevo
+        env:
+          HYDROMATE_URL: ${{ vars.HYDROMATE_URL }}
+        run: |
+          for intento in $(seq 1 30); do
+            commit=$(curl -fsS --max-time 10 "$HYDROMATE_URL/api/version" | jq -r .commit || true)
+            if [ "$commit" = "$GITHUB_SHA" ]; then
+              echo "El servidor ya corre $commit"
+              exit 0
+            fi
+            echo "Todavia corre ${commit:-nada}. Intento $intento de 30"
+            sleep 60
+          done
+          echo "El servidor no tomo la version nueva en 30 minutos: revisar journalctl --user -u hydromate-deploy en la VPS"
+          exit 1

@@ -13,6 +13,7 @@ class Measurement extends Model
         'water_present',
         'sources',
         'captured_at',
+        'actuators',
         'ec_us_cm',
         'sequence',
         'sample_number',
@@ -28,6 +29,7 @@ class Measurement extends Model
 
     protected $casts = [
         'reason' => 'array',
+        'actuators' => 'array',
         'sources' => 'array',
         'message_version' => 'integer',
         'light_lux' => 'float',

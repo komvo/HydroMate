@@ -9,6 +9,8 @@ import com.hydromate.mobile.R
 import com.hydromate.mobile.Telemetry
 import com.hydromate.mobile.ConnectionEnvironment
 import com.hydromate.mobile.BuildConfig
+import com.hydromate.mobile.Session
+import com.hydromate.mobile.Tower
 import com.hydromate.mobile.ui.*
 
 data class ConnectionSettings(val server: String, val device: String, val name: String, val ageMinutes: Int,
@@ -47,11 +49,12 @@ class SettingsScreen(private val ui: Components) {
                equipment: () -> Unit, appearance: String, changeAppearance: (String) -> Unit,
                scenario: Int, changeScenario: (Int) -> Unit, saved: List<ConnectionSettings>,
                chooseTower: (ConnectionSettings) -> Unit,
-               chooseEnvironment: (ConnectionEnvironment) -> Unit = {}) = with(ui) {
+               chooseEnvironment: (ConnectionEnvironment) -> Unit = {},
+               session: Session? = null, currentDevice: String = "",
+               login: (String, String) -> Unit = { _, _ -> }, logout: () -> Unit = {},
+               chooseAccountTower: (Tower) -> Unit = {}) = with(ui) {
         environment = config.environment
         portalHeader(root, "Tu HydroMate", "Centro de conexión y preferencias", GlassSymbol.SETTINGS)
-        section(root, "Torre")
-        val tower = card(root)
         fun field(parent: LinearLayout, title: String, value: String, id: Int,
                   type: Int = InputType.TYPE_CLASS_TEXT): EditText {
             val label = text(title, 13, true, muted).apply { labelFor = id; setPadding(dp(4), dp(10), 0, dp(4)) }
@@ -65,6 +68,31 @@ class SettingsScreen(private val ui: Components) {
                 parent.addView(this, LinearLayout.LayoutParams(-1, -2))
             }
         }
+        // H-12: the API only answers with a user token and only for that user's towers.
+        section(root, "Cuenta")
+        val account = card(root)
+        if (session == null) {
+            account.addView(text("Inicia sesión para ver tus torres. Las cuentas las crea el administrador del sistema.", 14, tint = muted))
+            val email = field(account, "Correo", "", 110, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+            val password = field(account, "Contraseña", "", 111, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+            account.addView(button("Iniciar sesión", { login(email.text.toString(), password.text.toString()) }),
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        } else {
+            account.addView(text(session.name, 20, true))
+            account.addView(text(session.email, 14, tint = muted))
+            val current = session.tower(currentDevice)
+            account.addView(text(if (current == null) "La torre configurada no pertenece a tu cuenta."
+                else "${current.name} · ${current.roleTitle}", 14, true, primary).apply { setPadding(0, dp(8), 0, 0) })
+            if (session.towers.isEmpty()) account.addView(text("Tu cuenta todavía no tiene torres asignadas.", 14, tint = muted))
+            else account.addView(button("Mis torres (${session.towers.size})", {
+                AlertDialog.Builder(context).setTitle("Torres de tu cuenta")
+                    .setItems(session.towers.map { "${it.name} · ${it.roleTitle}" }.toTypedArray()) { _, index -> chooseAccountTower(session.towers[index]) }
+                    .setNegativeButton("Cancelar", null).show()
+            }, false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+            account.addView(button("Cerrar sesión", logout, false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        }
+        section(root, "Torre")
+        val tower = card(root)
         name = field(tower, "Nombre en este teléfono", config.name, 101)
         tower.addView(button("Equipo y control", equipment, false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         if (saved.size > 1) tower.addView(button("Elegir torre guardada", {
@@ -126,8 +154,8 @@ class SettingsScreen(private val ui: Components) {
         section(root, "Créditos")
         val credits = card(root)
         val creditRow = row()
-        creditRow.addView(icon(GlassSymbol.CULTIVATION, 60))
-        creditRow.addView(text("Emblema, iconos y fondo vegetal originales generados con IA para HydroMate.\nCristal: gráficos nativos propios que desenfocan el fondo local.\nTipografía: sans-serif del sistema.", 14, tint = muted),
+        creditRow.addView(image(R.drawable.brand_isotipo, 56))
+        creditRow.addView(text("Logo e identidad de marca HydroMate (02/11/2026).\nEmblema, iconos y fondo vegetal originales generados con IA para HydroMate.\nCristal: gráficos nativos propios que desenfocan el fondo local.\nTipografías: Urbanist y Manrope (SIL Open Font License).", 14, tint = muted),
             LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
         credits.addView(creditRow)
         credits.addView(button("Acerca del diseño", {

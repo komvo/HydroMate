@@ -1,5 +1,50 @@
 # Incremento vigente: API pública — 2026-10-14
 
+## Control remoto hm-control-1 (H-13, D83) — 11/11/2026
+
+| Ruta | Quién | Notas |
+|---|---|---|
+| `POST /api/devices/{id}/commands` | owner u operator | Cuerpo cerrado: `{"action":"pump_pause","seconds":10–1800}`, `{"action":"pump_resume"}`, `{"action":"dosing_auto","enabled":true}`, `{"action":"dose_pulse","channel":"A|B|UP|DOWN","ms":100–5000}`. Otra clave → 422. Una orden en curso por torre (409). 12/min. → 202 con `id`. |
+| `GET /api/commands/{uuid}` | rol en la torre | `status`: `pending`, `sent`, `accepted`, `rejected`, `expired` (no se entregó en 30 s) o `unconfirmed` (se entregó y el ESP32 no respondió: revisar telemetría). `reason` y `result` vienen del ESP32. |
+| `GET /api/internal/commands` · `POST /api/internal/commands/{id}/sent` · `POST /api/internal/commands/{id}/result` | bridge | Solo con `X-HydroMate-Bridge-Token`. La respuesta debe ser de la misma torre que la orden. |
+
+No existen «encender bomba» ni «borrar falla»: reanudar solo devuelve la decisión al
+ESP32 (que arranca si hay agua) y las fallas de dosificación se borran en el equipo.
+
+
+## Autenticación y permisos por torre (H-12, D82) — 11/11/2026
+
+**Reemplaza el acceso público de lectura descrito abajo.** Toda ruta de la app exige un
+token de usuario; el bridge usa una credencial de servicio distinta.
+
+| Ruta | Quién | Notas |
+|---|---|---|
+| `POST /api/auth/login` | público | `{email, password, device_name}` → `{token, expires_at, user, devices[]}`. 5 intentos/min por correo+IP, 20 por IP. Misma respuesta 401 para correo inexistente o contraseña mala. |
+| `POST /api/auth/logout` | usuario | Revoca el token usado. |
+| `GET /api/me` | usuario | Usuario y torres con su rol. |
+| `GET /api/measurements?device_id=` | rol en la torre | `device_id` ahora es obligatorio. |
+| `GET /api/measurements/latest?device_id=` | rol en la torre | |
+| `GET /api/devices/{id}/status` | rol en la torre | |
+| `POST /api/devices/{id}/measurement-requests` | owner u operator | viewer → 403. |
+| `GET /api/measurement-requests/{uuid}` | rol en la torre de la solicitud | |
+| `POST /api/measurements`, `GET /api/internal/measurements`, `GET /api/internal/measurement-requests` | bridge | Cabecera `X-HydroMate-Bridge-Token`. Nunca un token de usuario. Sin token configurado en producción → 503. |
+
+- Token: `Authorization: Bearer <token>` (Sanctum, habilidad `app`, vence a los
+  `HYDROMATE_TOKEN_DAYS` = 30 días). Sanctum solo acepta tokens, no sesión de navegador.
+- Sin acceso a una torre la respuesta es **404**, igual que si no existiera: no se pueden
+  descubrir torres ajenas. Sin token: 401. Rol insuficiente: 403.
+- Roles: `owner` (administra), `operator` (puede pedir acciones: lecturas hoy, control
+  remoto cuando exista), `viewer` (solo lectura). El control remoto de bomba o dosificación
+  queda condicionado a `device.operate` y nunca a un acceso público.
+- No hay registro público. Administración (en el contenedor `api`):
+  `php artisan hydromate:user <correo> <nombre> [--generate]`,
+  `hydromate:tower <device_id> <nombre>`, `hydromate:grant <device_id> <correo> <rol>`,
+  `hydromate:revoke <device_id> <correo>`, `hydromate:logout-all <correo>` (teléfono perdido).
+  Cambiar la contraseña con `hydromate:user` cierra todas las sesiones de esa cuenta.
+- Pruebas: `tests/Feature/AuthorizationTest.php` (aislamiento entre usuarios, roles, tokens
+  vencidos/revocados/sin habilidad, credencial del bridge, límite de intentos, comandos).
+
+
 HTTPS9443 permite consultas GET/HEAD y la solicitud limitada de adquisición
 descrita abajo. POST /api/measurements permanece interno para el bridge.
 Guía [PUBLIC_ACCESS](PUBLIC_ACCESS.md). La referencia histórica se conserva abajo.

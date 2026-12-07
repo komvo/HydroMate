@@ -58,6 +58,8 @@ services:
     build:
       context: ./hydromate-backend
       target: production
+      args:
+        GIT_SHA: ${HYDROMATE_GIT_SHA:-desconocido}
     restart: unless-stopped
     init: true
     stop_signal: SIGTERM
@@ -79,6 +81,9 @@ services:
       SESSION_DRIVER: file
       CACHE_STORE: file
       QUEUE_CONNECTION: sync
+      # H-12: service secret shared only with the bridge; the app uses per-user tokens.
+      HYDROMATE_BRIDGE_TOKEN: ${HYDROMATE_BRIDGE_TOKEN:?Set the private bridge API token}
+      HYDROMATE_TOKEN_DAYS: ${HYDROMATE_TOKEN_DAYS:-30}
     ports:
       - "127.0.0.1:8081:8080"
     volumes:
@@ -127,6 +132,7 @@ services:
     environment:
       MQTT_USERNAME: hydromate-bridge
       MQTT_PASSWORD: ${HYDROMATE_MQTT_BRIDGE_PASSWORD:-}
+      HYDROMATE_BRIDGE_TOKEN: ${HYDROMATE_BRIDGE_TOKEN:?Set the private bridge API token}
     command:
       - python
       - -u

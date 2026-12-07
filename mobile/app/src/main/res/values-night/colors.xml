@@ -1,14 +1,14 @@
 <resources>
-    <!-- Cristal líquido · Jardín nocturno: vidrio verde profundo y texto claro. -->
-    <color name="background">#081F14</color>
+    <!-- Cristal líquido · Jardín nocturno con la marca Bosque (#8FD16A/#5FD0E0 sobre #14301F) y el acento amarillo sol. -->
+    <color name="background">#14301F</color>
     <color name="surface">#10291B</color>
     <color name="glass">#173A27</color>
     <color name="ink">#F3FAE9</color>
     <color name="muted">#C0D4B6</color>
-    <color name="primary">#B3E593</color>
-    <color name="water">#95DFCA</color>
+    <color name="primary">#8FD16A</color>
+    <color name="water">#5FD0E0</color>
     <color name="water_soft">#254934</color>
-    <color name="warning">#F2CA80</color>
+    <color name="warning">#F2B33D</color>
     <color name="warning_soft">#463A24</color>
     <color name="critical">#FFAAA2</color>
     <color name="sky">#1B3E2C</color>
@@ -20,9 +20,7 @@
     <color name="veil">#05190F</color>
     <color name="glass_control">#1B3A28</color>
     <color name="selected">#2F6B45</color>
-    <color name="prominent_top">#9AD98A</color>
-    <color name="prominent_bottom">#6FBF63</color>
+    <color name="prominent_top">#8FD16A</color>
+    <color name="prominent_bottom">#5FD0E0</color>
     <color name="on_prominent">#0B2414</color>
-    <color name="leaf_light">#9AD98A</color>
-    <color name="leaf_deep">#4E9A4F</color>
 </resources>

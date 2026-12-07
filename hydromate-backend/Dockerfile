@@ -29,7 +29,8 @@ RUN printf 'Listen 8080\n' > /etc/apache2/ports.conf \
     && a2enconf server-name \
     && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs \
     && chown -R www-data:www-data storage bootstrap/cache /var/run/apache2 /var/lock/apache2 /var/log/apache2
-ENV APP_ENV=production APP_DEBUG=false LOG_CHANNEL=stderr
+ARG GIT_SHA=desconocido
+ENV APP_ENV=production APP_DEBUG=false LOG_CHANNEL=stderr HYDROMATE_COMMIT=${GIT_SHA}
 USER www-data
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \

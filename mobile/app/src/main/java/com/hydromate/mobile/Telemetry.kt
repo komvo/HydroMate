@@ -15,7 +15,9 @@ data class Measurement(
     val waterState: String, val synthetic: Boolean,
     val lightLux: Double? = null, val waterPresent: Boolean? = null,
     val sources: Map<String, String> = emptyMap(),
-    val ecUsCm: Double? = null, val captured: Instant? = null, val version: Int = 1
+    val ecUsCm: Double? = null, val captured: Instant? = null, val version: Int = 1,
+    // D80/D83: local actuator state reported by the ESP32 with this sample (strings as received).
+    val actuators: Map<String, String> = emptyMap()
 ) {
     val tdsSimulated: Boolean get() = sources["tds_ppm"] == "simulated"
     val tdsUsesReferenceTemperature: Boolean get() = version == 3 && tds != null &&
@@ -38,6 +40,22 @@ fun telemetryState(values: List<Measurement>, now: Instant, thresholdSeconds: In
 }
 
 object Telemetry {
+    private val actuatorKeys = listOf("pump", "alarm", "dosing_enabled", "dosing_auto", "dosing_phase", "dosing_channel",
+        "dosing_block", "dosing_fault", "pending_b", "ph_calibration", "tds_calibration")
+
+    /** Optional and informative: unknown or malformed values are dropped, never invented. */
+    internal fun actuatorMap(json: JSONObject?): Map<String, String> {
+        if (json == null) return emptyMap()
+        val values = actuatorKeys.mapNotNull { key ->
+            val value = json.opt(key)
+            if (value is String && value.matches(Regex("[A-Za-z_]{1,32}")) || value is Boolean) key to value.toString() else null
+        }.toMap().toMutableMap()
+        json.optJSONArray("pulses_today")?.takeIf { it.length() == 4 }?.let { list ->
+            values["pulses_today"] = (0 until 4).joinToString(",") { list.optInt(it).toString() }
+        }
+        return values
+    }
+
     fun endpoint(base: String, device: String, production: Boolean = false): String {
         require(device.isNotBlank() && device.length <= 64) { "Escribe un dispositivo de hasta 64 caracteres." }
         val uri = try { URI(base.trim().trimEnd('/')) } catch (_: Exception) {
@@ -98,7 +116,8 @@ object Telemetry {
                     null, "", null, "", synthetic,
                     sensor("light_lux", 0.0..100000.0), water as Boolean?, sources,
                     if (version == 3) sensor("ec_us_cm", 0.0..100000.0) else null,
-                    if (item.isNull("captured_at")) null else Instant.parse(item.getString("captured_at")), version)
+                    if (item.isNull("captured_at")) null else Instant.parse(item.getString("captured_at")), version,
+                    actuators = if (version == 3) actuatorMap(item.optJSONObject("actuators")) else emptyMap())
             }
             require(!production) { "Producción requiere telemetría con origen explícito (v2/v3)." }
             val lightState = item.getString("light_state")
@@ -118,17 +137,14 @@ class AcquisitionTimeoutException : java.io.IOException("El ESP32 no confirmó u
 class AcquisitionUnavailableException : java.io.IOException("La API todavía no admite solicitudes de medición para esta torre.")
 
 class TelemetryRepository {
-    fun load(endpoint: String, device: String): List<Measurement> = loadSnapshot(endpoint, device).readings
+    fun load(endpoint: String, device: String, token: String? = null): List<Measurement> = loadSnapshot(endpoint, device, token = token).readings
 
     fun requestFreshSnapshot(endpoint: String, device: String, production: Boolean = false,
-                             timeoutMs: Long = 35_000, pollMs: Long = 500): TelemetrySnapshot {
+                             timeoutMs: Long = 35_000, pollMs: Long = 500, token: String? = null): TelemetrySnapshot {
         require(!production || URI(endpoint).scheme == "https") { "Producción requiere HTTPS." }
         val address = apiPath(endpoint, "/devices/$device/measurement-requests")
-        val created = try { exchange(address, "POST", 202) }
-            catch (error: TelemetryHttpException) {
-                if (error.status in listOf(403, 404)) throw AcquisitionUnavailableException()
-                throw error
-            }
+        // H-12: 403 = read-only role, 404 = no access to the tower (or no telemetry yet).
+        val created = exchange(address, "POST", 202, token)
         val id = created.getString("id")
         require(java.util.UUID.fromString(id).toString() == id.lowercase()) { "Identificador de solicitud inválido." }
         require(created.getString("device_id") == device) { "Solicitud de otra torre." }
@@ -136,7 +152,7 @@ class TelemetryRepository {
         val deadline = System.nanoTime() + timeoutMs * 1_000_000
         while (System.nanoTime() < deadline) {
             if (Thread.currentThread().isInterrupted) throw InterruptedException()
-            val result = try { exchange(apiPath(endpoint, "/measurement-requests/$id"), "GET", 200) }
+            val result = try { exchange(apiPath(endpoint, "/measurement-requests/$id"), "GET", 200, token) }
                 catch (error: TelemetryHttpException) {
                     if (error.status == 404) throw AcquisitionTimeoutException()
                     throw error
@@ -151,7 +167,7 @@ class TelemetryRepository {
                     require(acquired.captured != null && !acquired.captured.isBefore(notBefore)) {
                         "La respuesta no corresponde a una adquisición nueva."
                     }
-                    val snapshot = loadSnapshot(endpoint, device, production)
+                    val snapshot = loadSnapshot(endpoint, device, production, token)
                     val rows = (snapshot.readings + acquired).distinctBy { it.sequence }.sortedByDescending { it.received }.take(20)
                     return snapshot.copy(readings = rows, deviceState = telemetryState(rows, Instant.now(), snapshot.freshnessSeconds))
                 }
@@ -169,7 +185,7 @@ class TelemetryRepository {
         return URI(uri.scheme, null, uri.host, uri.port, uri.path.removeSuffix("/measurements") + suffix, null, null).toString()
     }
 
-    private fun exchange(address: String, method: String, expected: Int): JSONObject {
+    private fun exchange(address: String, method: String, expected: Int, token: String?): JSONObject {
         val connection = URI(address).toURL().openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 8000; connection.readTimeout = 8000
@@ -177,6 +193,7 @@ class TelemetryRepository {
             connection.useCaches = false
             connection.requestMethod = method
             connection.setRequestProperty("Accept", "application/json")
+            token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
             if (method == "POST") {
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json")
@@ -199,7 +216,7 @@ class TelemetryRepository {
         } finally { connection.disconnect() }
     }
 
-    fun loadSnapshot(endpoint: String, device: String, production: Boolean = false): TelemetrySnapshot {
+    fun loadSnapshot(endpoint: String, device: String, production: Boolean = false, token: String? = null): TelemetrySnapshot {
         require(!production || URI(endpoint).scheme == "https") { "Producción requiere HTTPS." }
         val connection = URI(endpoint).toURL().openConnection() as HttpURLConnection
         try {
@@ -208,6 +225,7 @@ class TelemetryRepository {
             connection.instanceFollowRedirects = false
             connection.useCaches = false
             connection.setRequestProperty("Accept", "application/json")
+            token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
             val status = connection.responseCode
             if (status != 200) {
                 throw TelemetryHttpException(status)

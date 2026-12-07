@@ -8,7 +8,6 @@ import android.app.AlertDialog
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.SpannableString
 import android.text.Spanned
@@ -42,7 +41,9 @@ class Components(val context: Context) {
     val twoColumns get() = context.resources.configuration.screenWidthDp >= 350 && !largeText
     /** Shared per container: one decoded photo and one frosted copy. */
     val backdrop by lazy { GlassBackdrop(this) }
-    private val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    private val medium = BrandType.body(context, 650)
+    private val bodyFace = BrandType.body(context)
+    private val titleFace = BrandType.display(context)
     fun color(id: Int) = context.getColor(id)
     fun withAlpha(color: Int, alpha: Int) = (color and 0x00FFFFFF) or (alpha shl 24)
     fun dp(value: Int) = (value * context.resources.displayMetrics.density + .5f).toInt()
@@ -54,8 +55,8 @@ class Components(val context: Context) {
     fun text(value: String, size: Int = 14, bold: Boolean = false, tint: Int = ink) = TextView(context).apply {
         text = value; textSize = size.toFloat(); setTextColor(tint)
         setPadding(0, dp(2), 0, dp(2))
-        if (bold) typeface = if (size >= 20) Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD) else medium
-        if (size >= 24) letterSpacing = -.015f
+        typeface = if (!bold) bodyFace else if (size >= 20) titleFace else medium
+        if (size >= 24) letterSpacing = -.01f
         setLineSpacing(0f, 1.08f)
     }
     /** Text placed directly on the backdrop keeps a soft veil halo behind its glyphs. */
@@ -87,6 +88,12 @@ class Components(val context: Context) {
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     fun icon(symbol: GlassSymbol, size: Int = 32) = image(symbol.resource, size)
+    /** Full brand logo (Sol by day, Bosque by night); announced once as the app name. */
+    fun wordmark(height: Int) = ImageView(context).apply {
+        setImageResource(R.drawable.brand_wordmark); scaleType = ImageView.ScaleType.FIT_START
+        adjustViewBounds = true; contentDescription = "HydroMate"
+        layoutParams = LinearLayout.LayoutParams(-2, dp(height))
+    }
     /** Icon resting in a small round glass well, concentric with its panel. */
     fun iconWell(symbol: GlassSymbol, size: Int = 30) = FrameLayout(context).apply {
         background = glass(GlassStyle.TINTED, CAPSULE, color(R.color.sky))
@@ -98,6 +105,11 @@ class Components(val context: Context) {
     fun portalHeader(parent: LinearLayout, title: String, subtitle: String, symbol: GlassSymbol) {
         val header = row().apply { setPadding(0, dp(8), 0, dp(4)) }
         val copy = column()
+        // Small brand signature above each destination title; decorative here, Inicio names the app.
+        if (!largeText) copy.addView(wordmark(20).apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            layoutParams = LinearLayout.LayoutParams(-2, dp(20)).apply { bottomMargin = dp(2) }
+        })
         copy.addView(onBackdrop(text(title, titleSize(32), true, backdropInk)).apply {
             if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
         })
@@ -115,8 +127,9 @@ class Components(val context: Context) {
         parent.addView(text(title, 20, true, if (inSurface) ink else backdropInk).apply {
             if (!inSurface) onBackdrop(this)
             setPadding(dp(4), dp(22), 0, dp(2))
-            val size = dp(16)
-            setCompoundDrawablesRelative(LeafGlyph(this@Components).apply { setBounds(0, 0, size, size) }, null, null, null)
+            // Brand symbol as section mark: fixed tilt and its own two colours (docs/marca).
+            val size = dp(18)
+            setCompoundDrawablesRelative(context.getDrawable(R.drawable.brand_isotipo)?.apply { setBounds(0, 0, size, size) }, null, null, null)
             compoundDrawablePadding = dp(8)
             if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
         })

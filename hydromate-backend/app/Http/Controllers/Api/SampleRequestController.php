@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 /** Short-lived requests to acquire telemetry; never arbitrary device commands. */
@@ -15,6 +16,7 @@ class SampleRequestController extends Controller
 {
     public function create(Request $request, string $deviceId): JsonResponse
     {
+        Gate::authorize('device.operate', $deviceId);
         if ($request->all() !== []) {
             return response()->json(['message' => 'La solicitud de lectura no admite comandos ni parámetros.'], 422);
         }
@@ -44,12 +46,13 @@ class SampleRequestController extends Controller
         if (! $item) {
             return response()->json(['message' => 'La solicitud ya no está disponible.'], 404);
         }
+        Gate::authorize('device.view', $item['device_id']);
         $measurement = $this->measurement($item);
         $state = $measurement ? 'stored' : (CarbonImmutable::parse($item['expires_at'])->isPast() ? 'expired' : 'pending');
         return response()->json($item + ['state' => $state, 'measurement' => $measurement])->header('Cache-Control', 'no-store');
     }
 
-    // This route is reachable only inside the Docker application network.
+    // Bridge only (X-HydroMate-Bridge-Token); also unreachable from the public proxy.
     public function pending(): JsonResponse
     {
         $items = [];

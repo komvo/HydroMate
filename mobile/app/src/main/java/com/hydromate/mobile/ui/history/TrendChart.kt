@@ -33,7 +33,7 @@ class TrendChart @JvmOverloads constructor(
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 11f, resources.displayMetrics); color = ui.muted
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); fontFeatureSettings = "tnum"
+        typeface = com.hydromate.mobile.ui.BrandType.body(context, 600); fontFeatureSettings = "tnum"
     }
     private val dash = DashPathEffect(floatArrayOf(ui.dp(3).toFloat(), ui.dp(4).toFloat()), 0f)
     private val path = Path()

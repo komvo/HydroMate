@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class MeasurementController extends Controller
 {
@@ -36,14 +37,27 @@ class MeasurementController extends Controller
         ], 201);
     }
 
-    public function index(Request $request): JsonResponse
+    /** Bridge only: verifies a stored row after a 409 (device + sequence). */
+    public function internalShow(Request $request): JsonResponse
     {
         $filters = $request->validate([
-            'device_id' => ['sometimes', 'required', 'string', 'max:64'],
+            'device_id' => ['required', 'string', 'max:64'],
+            'sequence' => ['required', 'integer', 'min:1', 'max:9223372036854775807'],
+        ]);
+        return response()->json(Measurement::where('device_id', $filters['device_id'])
+            ->where('sequence', $filters['sequence'])->limit(1)->get());
+    }
+
+    public function index(Request $request): JsonResponse
+    {
+        // H-12: the app always asks for one tower it has access to.
+        $filters = $request->validate([
+            'device_id' => ['required', 'string', 'max:64'],
             'limit' => ['sometimes', 'required', 'integer', 'between:1,100'],
             'real_only' => ['sometimes', 'boolean'],
             'sequence' => ['sometimes', 'required', 'integer', 'min:1', 'max:9223372036854775807'],
         ]);
+        Gate::authorize('device.view', $filters['device_id']);
 
         return response()->json(
             $this->measurements($filters['device_id'] ?? null, (bool) ($filters['real_only'] ?? false))
@@ -56,9 +70,10 @@ class MeasurementController extends Controller
     public function latest(Request $request): JsonResponse
     {
         $filters = $request->validate([
-            'device_id' => ['sometimes', 'required', 'string', 'max:64'],
+            'device_id' => ['required', 'string', 'max:64'],
             'real_only' => ['sometimes', 'boolean'],
         ]);
+        Gate::authorize('device.view', $filters['device_id']);
         $measurement = $this->measurements($filters['device_id'] ?? null, (bool) ($filters['real_only'] ?? false))->first();
 
         if (! $measurement) {
@@ -73,6 +88,7 @@ class MeasurementController extends Controller
 
     public function status(Request $request, string $deviceId): JsonResponse
     {
+        Gate::authorize('device.view', $deviceId);
         $filters = $request->validate(['real_only' => ['sometimes', 'boolean']]);
         $last = $this->measurements($deviceId, (bool) ($filters['real_only'] ?? false))->first();
         $threshold = config('telemetry.freshness_seconds');
@@ -92,9 +108,15 @@ class MeasurementController extends Controller
 
     private function measurements(?string $deviceId, bool $realOnly = false): Builder
     {
+        // D81: the firmware replays its offline queue, so reception order is not acquisition order.
+        // Order by acquisition time; rows without captured_at (v1/v2, clock unset) use reception.
+        // created_at is a UTC timestamp without zone, captured_at is timestamptz in PostgreSQL.
+        $acquired = Measurement::query()->getConnection()->getDriverName() === 'pgsql'
+            ? "COALESCE(captured_at, created_at AT TIME ZONE 'UTC') DESC"
+            : 'COALESCE(captured_at, created_at) DESC';
         $query = Measurement::query()
             ->when($deviceId !== null, fn (Builder $query) => $query->where('device_id', $deviceId))
-            ->orderByDesc('created_at')
+            ->orderByRaw($acquired)
             ->orderByDesc('id');
         if ($realOnly) {
             $query->whereIn('message_version', [2, 3])->whereNotNull('sources')

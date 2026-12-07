@@ -17,6 +17,8 @@ import com.hydromate.mobile.ui.history.HistoryScreen
 import com.hydromate.mobile.ui.history.Metric
 import com.hydromate.mobile.ui.cultivation.CultivationScreen
 import com.hydromate.mobile.ui.control.ControlScreen
+import com.hydromate.mobile.ui.control.ControlState
+import org.json.JSONObject
 import com.hydromate.mobile.ui.settings.*
 import java.time.Instant
 import java.util.concurrent.Executors
@@ -42,10 +44,15 @@ class MainActivity : Activity() {
     private var destination = Destination.HOME
     private var controlOrigin = Destination.HOME
     private var controlExpanded = false
+    // H-13 / D83: the command being sent and the last device answer shown on the control screen.
+    private var commandSending: String? = null
+    private var commandResult: String? = null
+    private var commandAccepted: Boolean? = null
     private var metric = Metric.PH
     private var scenario = 0
     private var appearance = "aero"
     private lateinit var connections: ConnectionStore
+    private lateinit var auth: AuthStore
     private lateinit var config: ConnectionSettings
     private lateinit var draft: ConnectionDraft
     private lateinit var ui: Components
@@ -70,6 +77,7 @@ class MainActivity : Activity() {
         // The previous app followed the system without a saved preference.
         getSharedPreferences("appearance", MODE_PRIVATE).edit().putString("previous_default", "system").apply()
         connections = ConnectionStore(this)
+        auth = AuthStore(this)
         config = connections.current()
         connections.save(config)
         draft = ConnectionDraft(savedInstanceState?.getString("draft_server") ?: config.server,
@@ -184,6 +192,71 @@ class MainActivity : Activity() {
         if (value == ConnectionEnvironment.PRODUCTION) scenario = 0
         state = ReadingState.Idle; render()
     }
+    private fun signIn(email: String, password: String) {
+        captureDraft()
+        val server = config.server; val environment = config.environment
+        val production = environment == ConnectionEnvironment.PRODUCTION
+        val label = "HydroMate Android · ${Build.MODEL}"
+        executor.submit {
+            val result = runCatching { AuthApi.login(server, email, password, production, label) }
+            runOnUiThread {
+                if (isDestroyed || isFinishing) return@runOnUiThread
+                result.onFailure { error ->
+                    val message = if (error is LoginException) error.message.orEmpty() else failure(error).kind.explanation
+                    ui.help("No se pudo iniciar sesión", message); return@runOnUiThread
+                }
+                val session = result.getOrThrow()
+                if (config.server != server || config.environment != environment) return@runOnUiThread
+                auth.save(environment, server, session)
+                val tower = session.tower(config.device) ?: session.towers.firstOrNull()
+                if (tower != null && tower.deviceId != config.device) chooseAccountTower(tower)
+                else { state = ReadingState.Idle; render(); refreshData() }
+            }
+        }
+    }
+    private fun signOut() {
+        val session = auth.load(config.environment, config.server)
+        val server = config.server; val production = config.environment == ConnectionEnvironment.PRODUCTION
+        auth.clear(config.environment, config.server)
+        invalidateRequest()
+        if (session != null) executor.submit { AuthApi.logout(server, session.token, production) }
+        state = ReadingState.Failed(FailureKind.AUTH, "Sesión cerrada"); render()
+    }
+    private fun controlState(): ControlState {
+        val session = if (scenario > 0) null else auth.load(config.environment, config.server)
+        val tower = session?.tower(config.device)
+        val latest = (state as? ReadingState.Ready)?.values?.firstOrNull { it.actuators.isNotEmpty() }
+        return ControlState(session != null, tower?.canOperate == true, tower?.roleTitle,
+            latest?.actuators ?: emptyMap(), latest?.let { it.captured ?: it.received },
+            commandSending, commandResult, commandAccepted)
+    }
+    private fun sendCommand(label: String, body: JSONObject) {
+        val session = auth.load(config.environment, config.server) ?: return
+        if (commandSending != null) return
+        val server = config.server; val device = config.device
+        val production = config.environment == ConnectionEnvironment.PRODUCTION
+        commandSending = label; commandResult = null; commandAccepted = null
+        if (destination == Destination.CONTROL) render()
+        executor.submit {
+            val result = runCatching { RemoteControl.send(server, device, session.token, production, body) }
+            runOnUiThread {
+                if (isDestroyed || isFinishing) return@runOnUiThread
+                commandSending = null
+                result.onSuccess { outcome ->
+                    commandAccepted = outcome.accepted
+                    commandResult = "${label.replaceFirstChar { it.uppercase() }}: ${RemoteControl.explain(outcome)}"
+                }.onFailure { error ->
+                    commandAccepted = false
+                    commandResult = if (error is CommandRejectedByApi) error.message else failure(error).kind.explanation
+                    if ((error as? TelemetryHttpException)?.status == 401) auth.clear(config.environment, config.server)
+                }
+                if (destination == Destination.CONTROL) render()
+                // The ESP32 sends a telemetry event after the change; read it to show the new state.
+                if (config.server == server && config.device == device) refreshData(background = true)
+            }
+        }
+    }
+    private fun chooseAccountTower(tower: Tower) = selectSavedTower(config.copy(device = tower.deviceId, name = tower.name))
     private fun requestIdentity() = "${config.environment}\n${config.server}\n${config.device}"
     private fun refresh() = refreshData(requestNew = true)
     private fun refreshData(requestNew: Boolean = false, background: Boolean = false) {
@@ -199,16 +272,23 @@ class MainActivity : Activity() {
             invalidateRequest()
             state = ReadingState.Loading(requestNew); presentState()
         }
+        // H-12: without a session there is nothing to ask; the API would answer 401.
+        val token = auth.load(config.environment, config.server)?.token
+        if (token == null) {
+            state = ReadingState.Failed(FailureKind.AUTH, "Sin sesión en ${config.server}"); presentState(); return
+        }
         val ticket = requests.begin(requestIdentity())
         val requestedDevice = config.device
         val production = config.environment == ConnectionEnvironment.PRODUCTION
         pending = executor.submit {
             val result = runCatching {
-                if (requestNew) repository.requestFreshSnapshot(endpoint, requestedDevice, production)
-                else repository.loadSnapshot(endpoint, requestedDevice, production)
+                if (requestNew) repository.requestFreshSnapshot(endpoint, requestedDevice, production, token = token)
+                else repository.loadSnapshot(endpoint, requestedDevice, production, token)
             }
             runOnUiThread {
                 if (!active || isDestroyed || isFinishing || scenario != 0 || !requests.accepts(ticket, requestIdentity())) return@runOnUiThread
+                // A rejected token (expired or revoked on the server) ends the local session too.
+                if ((result.exceptionOrNull() as? TelemetryHttpException)?.status == 401) auth.clear(config.environment, config.server)
                 val previous = state
                 state = result.fold(onSuccess = { snapshot ->
                     if (snapshot.readings.isEmpty()) ReadingState.Empty(Instant.now()) else ReadingState.Ready(snapshot.readings, Instant.now(), snapshot.deviceState)
@@ -251,13 +331,21 @@ class MainActivity : Activity() {
             Destination.HISTORY -> HistoryScreen(ui).render(content, state, metric, { metric = it; render() },
                 ::refresh, { navigate(Destination.SETTINGS) })
             Destination.CULTIVATION -> CultivationScreen(ui).render(content)
-            Destination.CONTROL -> ControlScreen(ui).render(content, ::goBack, controlExpanded, { controlExpanded = it })
+            Destination.CONTROL -> ControlScreen(ui).render(content, ::goBack, controlExpanded, { controlExpanded = it },
+                controlState(),
+                { seconds -> sendCommand("pausa de bomba", JSONObject().put("action", "pump_pause").put("seconds", seconds)) },
+                { sendCommand("reanudar bomba", JSONObject().put("action", "pump_resume")) },
+                { enabled -> sendCommand(if (enabled) "activar automático" else "desactivar automático",
+                    JSONObject().put("action", "dosing_auto").put("enabled", enabled)) },
+                { channel, ms -> sendCommand("pulso $channel $ms ms",
+                    JSONObject().put("action", "dose_pulse").put("channel", channel).put("ms", ms)) })
             Destination.SETTINGS -> settings.render(content, draft, state, ::saveConnection,
                 { navigate(Destination.CONTROL) }, appearance, { value ->
                     captureDraft()
                     getSharedPreferences("appearance", MODE_PRIVATE).edit().putString("mode", value).apply()
                     recreate()
-                }, scenario, ::selectScenario, connections.saved(), ::selectSavedTower, ::chooseEnvironment)
+                }, scenario, ::selectScenario, connections.saved(), ::selectSavedTower, ::chooseEnvironment,
+                auth.load(config.environment, config.server), config.device, ::signIn, ::signOut, ::chooseAccountTower)
         }
         navigation.show(destination, ::navigate)
     }

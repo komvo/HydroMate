@@ -22,6 +22,12 @@ class MeasurementApiTest extends TestCase
         $this->refreshIsolatedTestDatabase();
     }
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->actingAsMember(['test-tower-a', 'test-tower-b', 'test-physical-contract', 'test-contract-01', 'other']);
+    }
+
     private function payload(array $changes = []): array
     {
         return array_replace([
@@ -127,7 +133,8 @@ class MeasurementApiTest extends TestCase
 
     public function test_invalid_query_returns_json_validation_error(): void
     {
-        $this->getJson('/api/measurements?limit=101')->assertUnprocessable();
+        $this->getJson('/api/measurements?device_id=test-tower-a&limit=101')->assertUnprocessable();
+        $this->getJson('/api/measurements')->assertUnprocessable(); // a tower is always required
         $this->getJson('/api/measurements?device_id[]=test')->assertUnprocessable();
         $this->getJson('/api/measurements/latest?device_id=')->assertUnprocessable();
     }

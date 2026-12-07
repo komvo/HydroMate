@@ -19,6 +19,12 @@ class PartialTelemetryTest extends TestCase
         $this->refreshIsolated();
     }
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->actingAsMember(['hydromate-01']);
+    }
+
     private function payload(): array
     {
         return ['message_version' => 3, 'device_id' => 'hydromate-01', 'sequence' => 1,
@@ -103,5 +109,52 @@ class PartialTelemetryTest extends TestCase
         $p['captured_at'] = now()->addMinutes(5)->format('Y-m-d\TH:i:s\Z');
         $this->postJson('/api/measurements', $p)->assertUnprocessable();
         $this->assertDatabaseCount('measurements', 1);
+    }
+
+    public function test_actuator_state_is_optional_validated_and_round_trips_exactly(): void
+    {
+        $actuators = ['pump' => 'RUNNING', 'alarm' => false, 'dosing_enabled' => true, 'dosing_auto' => false,
+            'dosing_phase' => 'IDLE', 'dosing_channel' => 'NONE', 'dosing_block' => 'PH_NOT_CALIBRATED',
+            'dosing_fault' => 'NONE', 'pending_b' => false, 'pulses_today' => [0, 0, 1, 0],
+            'ph_calibration' => 'default', 'tds_calibration' => 'current'];
+        $p = $this->payload() + ['actuators' => $actuators];
+        $this->postJson('/api/measurements', $p)->assertCreated()->assertJsonPath('measurement.actuators', $actuators);
+        // The bridge compares every sent field after a 409, so the stored object must be identical.
+        $this->getJson('/api/measurements?device_id=hydromate-01&sequence=1')->assertOk()
+            ->assertJsonPath('0.actuators', $actuators);
+        $p2 = $this->payload();
+        $p2['sequence'] = 2;
+        $this->postJson('/api/measurements', $p2)->assertCreated()->assertJsonPath('measurement.actuators', null);
+
+        $bad = [array_replace($actuators, ['dosing_fault' => 'MAYBE']), array_replace($actuators, ['alarm' => 0]),
+            array_replace($actuators, ['pulses_today' => [0, 0, 0]]), $actuators + ['valve_open_ms' => 100]];
+        foreach ($bad as $i => $a) {
+            $q = $this->payload() + ['actuators' => $a];
+            $q['sequence'] = 10 + $i;
+            $this->postJson('/api/measurements', $q)->assertUnprocessable();
+        }
+        $v2 = ['message_version' => 2, 'device_id' => 'hydromate-01', 'sequence' => 20, 'temperature_c' => 24.3,
+            'light_lux' => 120.5, 'water_present' => true, 'ph' => 6.2, 'tds_ppm' => 650,
+            'sources' => ['temperature_c' => 'real', 'light_lux' => 'real', 'water_present' => 'real',
+                'ph' => 'real', 'tds_ppm' => 'simulated'], 'actuators' => $actuators];
+        $this->postJson('/api/measurements', $v2)->assertUnprocessable()->assertJsonValidationErrors('actuators');
+        $this->assertDatabaseCount('measurements', 2);
+    }
+
+    public function test_replayed_offline_samples_do_not_replace_the_latest_reading(): void
+    {
+        $now = now()->startOfSecond();
+        $fresh = array_replace($this->payload(), ['sequence' => 300, 'captured_at' => $now->format('Y-m-d\TH:i:s\Z')]);
+        $this->postJson('/api/measurements', $fresh)->assertCreated();
+        // Queue replay after a 3 h outage arrives later, with older acquisition times.
+        foreach ([101, 102] as $i => $sequence) {
+            $old = array_replace($this->payload(), ['sequence' => $sequence,
+                'captured_at' => $now->copy()->subHours(3)->addMinutes(5 * $i)->format('Y-m-d\TH:i:s\Z')]);
+            $this->postJson('/api/measurements', $old)->assertCreated();
+        }
+        $this->getJson('/api/measurements/latest?device_id=hydromate-01')->assertOk()->assertJsonPath('sequence', 300);
+        $this->assertSame([300, 102, 101], array_column(
+            $this->getJson('/api/measurements?device_id=hydromate-01')->assertOk()->json(), 'sequence'));
+        $this->getJson('/api/devices/hydromate-01/status')->assertOk()->assertJsonPath('last_sequence', 300);
     }
 }

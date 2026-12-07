@@ -1,5 +1,31 @@
 # Android producción: incremento vigente — 2026-10-14
 
+## Control remoto (H-13, D83) — 11/11/2026
+
+- La pestaña **Control** muestra el estado que reporta el ESP32 (`actuators` de la última
+  lectura): bomba, alarma, fase de dosificación, automático, falla y pulsos del día.
+- Acciones para owner/operator: pausar bomba 5 min, reanudar, activar/desactivar
+  dosificación automática y pulso de prueba (canal y 500/1000/2000 ms, con confirmación).
+  Con rol viewer los botones están desactivados.
+- Cada orden espera la respuesta del ESP32 y la explica («Rechazada: nivel de agua bajo»,
+  «sin confirmar», etc.); después vuelve a consultar la telemetría.
+- Pruebas JVM: `RemoteControlTest.kt`.
+
+
+## Cuenta y permisos (H-12, D82) — 11/11/2026
+
+- Ajustes › **Cuenta**: correo y contraseña → token del servidor (vence en 30 días).
+  Se guarda por servidor y entorno en almacenamiento privado de la app; `allowBackup` está
+  desactivado. La contraseña no se guarda.
+- «Mis torres» lista solo las torres de la cuenta con su rol; elegir una cambia la torre
+  activa. Sin sesión no se consulta el servidor (estado «Inicia sesión»).
+- 401 (token vencido o revocado) cierra la sesión local. 403 → «Tu acceso es de solo
+  lectura». 404 → «Torre no disponible» (sin acceso o sin telemetría).
+- «Cerrar sesión» revoca el token en el servidor y lo borra del teléfono.
+- Pruebas JVM: `AuthTest.kt` (login, mensaje de contraseña incorrecta, HTTPS obligatorio en
+  producción, cabecera `Authorization` en cada consulta).
+
+
 URL base https://hydromate-kevin.duckdns.org:9443, sin /api. Se configura mediante
 HYDROMATE_APP_URL; Gradle toma por defecto solo esa línea pública de .env.example
 raíz. Nunca lee .env privado. Perfiles separados: release solo producción HTTPS,
@@ -14,6 +40,23 @@ TDS usa temperatura real si existe; si falta, muestra su referencia de25°C.
 Guías ../docs/PUBLIC_ACCESS.md y ../docs/INTEGRATION.md. Los apartados siguientes
 se preservan como antecedentes; su propiedad Gradle antigua queda reemplazada por
 HYDROMATE_APP_URL. No se empaqueta la CA exclusiva de ensayos JVM en el APK.
+
+## Marca HydroMate en la app (04/11/2026)
+
+Se conserva el Jardín líquido (fondo vegetal, cristal e iconos 3D) y se suma la
+identidad de ../docs/marca/README.md sin cambiar el funcionamiento:
+
+- Logo completo en el encabezado de Inicio: Sol de día, Bosque de noche.
+  Firma pequeña del logo sobre los títulos de Historial, Cultivo, Control y Más.
+- Isotipo como marca de sección y en Créditos. Inclinación fija, dos colores.
+- Urbanist (títulos y valores) y Manrope (texto). Fuentes variables OFL en
+  assets/fonts; licencias en assets/licenses. Los diálogos del sistema no las usan.
+- Paleta: verde y azul Profunda para texto y botones de día; Bosque y amarillo
+  sol para avisos de noche. Los botones principales usan un degradado verde a azul.
+- Ícono del lanzador: icono-degradado como ícono adaptativo vectorial.
+- Los vectores brand_*.xml y launcher_brand_foreground.xml se generan desde los
+  SVG de docs/marca. Las venas del ícono repiten el degradado del fondo porque
+  VectorDrawable no admite máscaras.
 
 ## Documentación anterior preservada
 

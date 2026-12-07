@@ -20,10 +20,11 @@ class DashboardScreen(private val ui: Components) {
                cultivation: () -> Unit, equipment: () -> Unit, history: (Metric) -> Unit = {}) = with(ui) {
         val heading = row().apply { setPadding(0, dp(8), 0, dp(2)) }
         val identity = column()
-        identity.addView(onBackdrop(text("HydroMate", titleSize(34), true, backdropInk)).apply {
+        // The brand logo replaces the typed name; its glyphs are outlines, so it never reflows.
+        identity.addView(wordmark(if (largeText) 30 else 38).apply {
             if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
         })
-        if (!largeText) identity.addView(onBackdrop(text("Agua, vida y tecnología", 15, tint = backdropMuted)))
+        if (!largeText) identity.addView(onBackdrop(text("Agua, vida y tecnología", 15, tint = backdropMuted)).apply { setPadding(dp(2), dp(4), 0, 0) })
         heading.addView(identity, LinearLayout.LayoutParams(0, -2, 1f))
         heading.addView(iconButton(R.drawable.aero_refresh, "Solicitar medición nueva", refresh).apply {
             isEnabled = state !is ReadingState.Loading

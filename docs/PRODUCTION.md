@@ -1,5 +1,98 @@
 # Publicación vigente: HTTPS9443 / MQTT TLS8884 / Docker rootless
 
+## Respaldo y restauración (D84) — 11/11/2026
+
+**Qué se respalda** (`deployment/backup.sh`):
+
+| Dato | Cómo | Por qué |
+|---|---|---|
+| PostgreSQL completo (mediciones, usuarios, torres y roles, tokens, órdenes, migraciones) | `pg_dump` formato custom en una transacción; se valida con `pg_restore --list` | Es el historial y las cuentas |
+| Bandeja del bridge `/state/inbox.sqlite` | API de respaldo en línea de SQLite + `PRAGMA integrity_check` | Muestras recibidas por MQTT aún no confirmadas por la API |
+| Conteo de filas por tabla y por estado de la bandeja, última migración, commit | `postgres-counts.txt`, `bridge-counts.txt`, `manifest.txt` | La restauración se compara contra esto |
+| SHA-256 de todo | `SHA256SUMS` | Un respaldo alterado no se restaura |
+
+**Qué no se respalda a propósito:** `.env`, certificados TLS y contraseñas MQTT (el
+administrador los guarda aparte, cifrados, nunca junto al respaldo); sesiones en vuelo de
+Mosquitto (la cola del ESP32, D81, y la bandeja del bridge son los almacenes durables);
+logs y caché de la API (se regeneran).
+
+**Programar** (como `deploy-hydromate`, Docker rootless), diario a las 03:30 UTC con 14
+respaldos y copia fuera de la VPS:
+
+```bash
+crontab -e
+30 3 * * * cd /srv/hydromate && sh deployment/backup.sh /etc/hydromate/.env /var/backups/hydromate >> /var/log/hydromate-backup.log 2>&1 && rsync -a --delete /var/backups/hydromate/ respaldo@otro-host:/respaldos/hydromate/
+```
+
+Pérdida máxima aceptada (RPO): 24 h del servidor. Las lecturas no se pierden en ese
+intervalo si el ESP32 aún las tiene en su cola, pero las confirmadas después del último
+respaldo sí: si se necesita menos, aumentar la frecuencia. El directorio se crea con
+`umask 077` (contiene hashes de contraseñas y de tokens).
+
+**Restaurar** (destructivo: reemplaza la base actual):
+
+```bash
+sh deployment/backup.sh /etc/hydromate/.env /var/backups/hydromate   # si la base actual vale algo
+sh deployment/restore.sh /etc/hydromate/.env /var/backups/hydromate/<stamp> --yes --mqtt
+sh deployment/deploy.sh /etc/hydromate/.env --mqtt --public            # vuelve a abrir el proxy
+```
+
+`restore.sh` verifica los SHA-256, detiene `https`, `bridge` y `api`, recrea la base con
+dueño `hydromate`, carga el dump, **compara el conteo de filas de cada tabla con el del
+respaldo** (si difiere, se detiene con los servicios apagados), reemplaza y verifica la
+bandeja del bridge, arranca la API, aplica solo migraciones más nuevas y corre el
+healthcheck. En un servidor nuevo: provisionar primero los secretos y correr `deploy.sh`
+una vez para crear volúmenes y rol de la base; luego restaurar.
+
+**Comprobado el 11/11/2026** con `scripts/backup_restore_drill.sh` en un proyecto aislado
+(`hmbackuptest`, secretos desechables, imágenes del código actual): datos de prueba (cuenta,
+torre, 5 mediciones con `actuators`, una orden, bandeja 5 stored + 3 pending) → respaldo
+(~13 s) → **borrado de todos los volúmenes** → restauración (~38 s) → el token de la app
+anterior al respaldo siguió válido, se vieron las 5 mediciones con su JSON intacto, el login
+con la contraseña original funcionó, la telemetría nueva (secuencia 6) se aceptó y la
+bandeja volvió con 3 pending y 5 stored. Un respaldo con 1 byte alterado fue rechazado sin
+tocar la base. Evidencia: `docs/evidence/backup-restore-2026-11-11/`. Pendiente: repetirlo
+en la VPS con datos reales y medir tiempos allí.
+
+
+## Actualización automática — 06/12/2026
+
+La VPS ya se actualiza sola desde `main` (revisado 07/12): el timer de usuario
+`hydromate-deploy` de deploy-hydromate corre `/usr/local/bin/hydromate-auto-deploy` cada
+2 minutos en `/srv/hydromate/app` (checkout de `komvo/HydroMate`, rama `main`).
+Registro: `journalctl --user -u hydromate-deploy -n 50`. No hace falta otro timer.
+
+1. `.github/workflows/produccion.yml` corre en cada push: pruebas del backend (SQLite),
+   migraciones en PostgreSQL 16 y build de las imágenes api/bridge/mosquitto.
+2. `GET /api/version` devuelve el commit del contenedor. Con la variable de Actions
+   `HYDROMATE_URL` (p. ej. `https://hydromate-kevin.duckdns.org:9443`), el workflow espera
+   en `main` hasta 30 min a que la VPS lo corra y falla si no.
+
+
+## Actualización H-12 (D82): usuarios y token del bridge — 11/11/2026
+
+Orden obligatorio al desplegar esta versión:
+
+1. Generar el secreto del bridge y agregarlo al `.env` privado de la VPS (lo usan `api` y
+   `bridge`; compose no arranca sin él):
+   `HYDROMATE_BRIDGE_TOKEN=$(openssl rand -hex 32)`.
+2. Desplegar (`migrate --force` crea `devices`, `device_user` y la columna `actuators`).
+3. Registrar la torre y la cuenta, dentro del contenedor `api`:
+   ```bash
+   php artisan hydromate:tower hydromate-01 "Torre principal"
+   php artisan hydromate:user <correo> "<nombre>" --generate
+   php artisan hydromate:grant hydromate-01 <correo> owner
+   ```
+4. Instalar la app nueva e iniciar sesión en Ajustes › Cuenta. La app anterior deja de
+   ver lecturas (401) porque la lectura pública se retiró.
+5. Comprobar: sin token `GET /api/measurements?device_id=hydromate-01` → 401; con token
+   → 200; desde fuera, `/api/internal/*` → 404 del proxy.
+
+Scripts de verificación que leen la API (`capture_sensor_flow.py`, `test_mqtt_flow.py`,
+`measure_android_latency.py`) usan `HYDROMATE_API_TOKEN` (token de una cuenta de prueba);
+el bridge usa `HYDROMATE_BRIDGE_TOKEN`. Ambos se pasan por entorno, nunca en argumentos.
+
+
 Seguir primero [PUBLIC_ACCESS](PUBLIC_ACCESS.md) para hostname confirmado,
 certificados, cuentas MQTT y permisos rootless. Ejecutar como deploy-hydromate:
 

@@ -32,6 +32,43 @@ Una lectura TDS fuera de rango transmite null/invalid. EC queda null/unavailable
 seleccionar un driver independiente. Sensor conectado con lectura inválida
 transmite `null/invalid` sin bloquear los otros sensores. No hay actuadores.
 
+## Objeto opcional `actuators` (v3, D80)
+
+Estado local de salidas al adquirir la muestra; solo cadenas, booleanos y enteros.
+Ausente o null en firmware anterior. Prohibido en v1/v2; claves desconocidas → 422.
+
+| Clave | Valores |
+|---|---|
+| pump | BLOCKED_LOW_LEVEL, WAITING_RESTART, RUNNING, CYCLE_OFF |
+| alarm, dosing_enabled, dosing_auto, pending_b | booleano JSON |
+| dosing_phase | IDLE, OPENING, OPEN, CLOSING, AB_GAP, MIXING |
+| dosing_channel | NONE, A, B, PH_UP, PH_DOWN |
+| dosing_block | NONE, FAULT_LATCHED, LOW_LEVEL, PUMP_NOT_RUNNING, CLOCK_UNSET, AUTO_DISABLED, SENSOR_INVALID, SENSOR_STALE, PH_NOT_CALIBRATED, TDS_NOT_CALIBRATED, DAILY_LIMIT, IN_RANGE, BUSY |
+| dosing_fault | NONE, INTERRUPTED_AT_BOOT, STORAGE, NO_RESPONSE_PH, NO_RESPONSE_TDS, WRONG_DIRECTION |
+| pulses_today | lista de 4 enteros 0–255: A, B, pH Up, pH Down (día UTC) |
+| ph_calibration, tds_calibration | default, current, expired |
+
+Cambios de fase, falla, modo automático o estado de bomba agregan `actuator_change` a
+`reason` y generan una muestra por evento. Es un reporte, no una orden: no hay control
+remoto de actuadores.
+
+## Control remoto hm-control-1 (D83)
+
+Separado de la telemetría v3. Temas MQTT (ACL en `deployment/mosquitto/acl`):
+
+- `hydromate/{device_id}/commands/control` (bridge → ESP32, QoS 1, no retained):
+  `{"v":"hm-control-1","id":"<uuid>","action":"...","expires_at":<unix>, ...parámetros}`.
+- `hydromate/{device_id}/commands/result` (ESP32 → bridge):
+  `{"v":"hm-control-1","id","device_id","status":"accepted|rejected","reason",
+  "pump","dosing_phase","dosing_channel","dosing_auto","dosing_fault"}`.
+
+El ESP32 descarta ids repetidos (redelivery QoS 1), rechaza sin hora NTP, vencida o con
+más de 35 s de vigencia, con otra orden en curso o fuera de rango, y aplica la orden en la
+tarea de seguridad con los mismos interbloqueos que la lógica local. Motivos: `APPLIED`,
+`STARTED`, `LOW_LEVEL`, `PUMP_NOT_RUNNING`, `FAULT_LATCHED`, `DAILY_LIMIT`, `BUSY`,
+`CLOCK_UNSET`, `EXPIRED`, `REMOTE_DISABLED`, `DOSING_DISABLED`, `PUMP_DISABLED`, `HALTED`,
+`SAFETY_TIMEOUT`, `INVALID`. `pump` agrega el estado `PAUSED` (también en `actuators`).
+
 ## Cambios y solicitud de adquisición
 
 Además del respaldo periódico30s, el productor compara lecturas filtradas con la
@@ -118,20 +155,49 @@ El origen lo declara el productor; la API no comprueba físicamente el sensor.
 - 409 → stored solo si consulta y verifica igualdad de todos los campos enviados.
   Búsqueda limitada a 100 recepciones; si no prueba igualdad marca conflict para
   revisión. Mismo identificador con otro contenido no sobrescribe la bandeja.
-- Firmware conserva una muestra pendiente en NVS y reserva bloques de 100 antes
-  de usar secuencias. Reiniciar salta el bloque; huecos permitidos.
+- Firmware (D81) guarda **cada muestra** en una cola LittleFS de 2048 registros
+  antes de enviarla y la retira solo con ACK `stored`. Envía de una en una, en orden
+  de secuencia; una muestra solicitada desde la app pasa al frente. Reserva bloques
+  de 100 secuencias; reiniciar salta el bloque; huecos permitidos.
 - Si se borra NVS, reconciliar identidad/secuencia antes de reutilizar torre.
-- Bandeja bridge persiste tras reinicio. Límites/retención por espacio y pruebas
-  de corte eléctrico/reinicio físico todavía pendientes.
+- Bandeja bridge persiste tras reinicio.
+
+## Desconexión prolongada (D81)
+
+Política de qué se conserva y qué se pierde mientras no hay ACK (Wi-Fi, broker,
+bridge o API caídos):
+
+| Información | Tratamiento |
+|---|---|
+| Arranque, cambio de nivel, cambio de sensor (umbral), sensor que falla o vuelve, cambio de bomba/dosificación (`actuator_change`) | **Se conserva siempre** a resolución completa (mínimo 750 ms entre muestras). Solo se descarta si la cola está llena de eventos. |
+| Solicitudes desde la app (`requested`) | Se conservan y se envían primero al reconectar. |
+| Respaldo periódico | Pasa de 30 s a **5 min** mientras haya cola; es lo primero que se descarta al llenarse (el más antiguo). |
+| Muestra en vuelo | Nunca se descarta. |
+| Cualquier descarte | No es silencioso: la siguiente muestra lleva `queue_dropped:N` en `reason` con el número de muestras perdidas antes de ella. |
+| Cambios entre dos lecturas (500 ms) | No se registran; la telemetría no es un registrador continuo. |
+
+- Capacidad: 2048 × 128 B = 256 KB. Solo con periódicas cada 5 min son ≈ 7 días;
+  con un evento por minuto, ≈ 34 h. El índice usa 32 KB de RAM.
+- Cada registro lleva CRC32; un corte de energía durante una escritura invalida solo
+  ese registro (`QUEUE slots=... corrupt=N` al arrancar). Todo lo confirmado se conserva
+  tras reinicio o corte de energía.
+- El JSON se reconstruye del registro en cada reintento: misma secuencia → mismos bytes,
+  así el bridge reconoce duplicados.
+- `captured_at` es la hora de adquisición. La API ordena listados, `latest` y `status`
+  por `COALESCE(captured_at, created_at)`: una muestra reenviada horas después no
+  reemplaza a la lectura más reciente. Sin NTP, `captured_at` es null y la muestra cae
+  en el orden de recepción (limitación documentada).
+- Firmware anterior: si al actualizar queda un pendiente NVS, se envía primero tal cual
+  y se borra con su ACK.
+- Prueba física: `docs/PRUEBA_DESCONEXION.md`.
 
 ## Tiempo, cadencia y etiquetas
 
 Laravel asigna created_at/updated_at en UTC: recepción, no adquisición. Android
 muestra fecha local, última recepción e historial. No se afirma "en vivo".
-PoC toma una muestra cada 30 s cuando no hay pendiente; con red caída conserva
-una sola lectura, no un historial completo durante el corte. Entrega tardía puede
-mostrar una muestra vieja con recepción nueva: limitación explícita. Resolver
-hora de adquisición/antigüedad de cola antes del controlador final.
+Respaldo cada 30 s en línea y cada 5 min con cola pendiente; eventos siempre. Con red
+caída conserva el historial según la política D81 (sección anterior). Las vistas
+ordenan por adquisición; la recepción tardía sigue visible en created_at.
 
 TDS fijo 650 ppm simulado, identificado en Android. Ensayos PC usan `test-*`,
 synthetic_test y TODOS los sources simulated. No son filas de sensores físicos.

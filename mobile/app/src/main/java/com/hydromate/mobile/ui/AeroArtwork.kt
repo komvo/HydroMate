@@ -139,7 +139,8 @@ class GlassSurface(private val ui: Components, private val style: GlassStyle = G
         }
         when (style) {
             GlassStyle.PROMINENT -> {
-                paint.shader = LinearGradient(0f, box.top, 0f, box.bottom,
+                // Brand gradient: green into blue, as in the logo's two halves.
+                paint.shader = LinearGradient(box.left, box.top, box.right, box.bottom,
                     ui.withAlpha(ui.color(R.color.prominent_top), 0xF2), ui.withAlpha(ui.color(R.color.prominent_bottom), 0xF5), Shader.TileMode.CLAMP)
                 canvas.drawRect(box, paint); paint.shader = null
             }
@@ -234,28 +235,4 @@ class AeroSky(private val ui: Components) : Drawable() {
     override fun setAlpha(alpha: Int) = Unit
     override fun setColorFilter(colorFilter: ColorFilter?) = Unit
     @Deprecated("Drawable compatibility") override fun getOpacity() = PixelFormat.OPAQUE
-}
-
-/** Small decorative leaf drawn natively; used beside section titles. Never encodes state. */
-class LeafGlyph(private val ui: Components) : Drawable() {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val leaf = Path()
-    override fun draw(canvas: Canvas) {
-        val b = RectF(bounds)
-        leaf.reset()
-        leaf.moveTo(b.left + b.width() * .12f, b.bottom - b.height() * .1f)
-        leaf.cubicTo(b.left, b.top + b.height() * .35f, b.left + b.width() * .45f, b.top, b.right - b.width() * .05f, b.top + b.height() * .05f)
-        leaf.cubicTo(b.right, b.top + b.height() * .55f, b.left + b.width() * .6f, b.bottom, b.left + b.width() * .12f, b.bottom - b.height() * .1f)
-        leaf.close()
-        paint.style = Paint.Style.FILL
-        paint.shader = LinearGradient(b.left, b.bottom, b.right, b.top,
-            ui.color(R.color.leaf_deep), ui.color(R.color.leaf_light), Shader.TileMode.CLAMP)
-        canvas.drawPath(leaf, paint); paint.shader = null
-        paint.style = Paint.Style.STROKE; paint.strokeWidth = b.width() * .07f; paint.strokeCap = Paint.Cap.ROUND
-        paint.color = if (ui.night) 0x99103020.toInt() else 0xCCFFFFFF.toInt()
-        canvas.drawLine(b.left + b.width() * .14f, b.bottom - b.height() * .14f, b.right - b.width() * .22f, b.top + b.height() * .22f, paint)
-    }
-    override fun setAlpha(alpha: Int) = Unit
-    override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter }
-    @Deprecated("Drawable compatibility") override fun getOpacity() = PixelFormat.TRANSLUCENT
 }

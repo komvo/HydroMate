@@ -23,6 +23,7 @@ class SampleRequestTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->actingAsMember(['hydromate-01']);
         Cache::flush();
     }
 

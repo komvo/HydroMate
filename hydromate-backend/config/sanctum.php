@@ -37,7 +37,8 @@ return [
     |
     */
 
-    'guard' => ['web'],
+    // H-12: the API accepts only bearer tokens, never a browser session.
+    'guard' => [],
 
     /*
     |--------------------------------------------------------------------------

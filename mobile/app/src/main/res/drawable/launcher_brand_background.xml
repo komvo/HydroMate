@@ -1,0 +1,4 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <!-- Degradado de marca Sol, igual que docs/marca/app/icono-degradado.svg. -->
+    <gradient android:angle="315" android:startColor="#4C9F38" android:endColor="#1A9FB5" />
+</shape>

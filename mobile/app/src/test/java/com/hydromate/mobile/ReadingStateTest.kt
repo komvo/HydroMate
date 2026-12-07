@@ -17,7 +17,8 @@ class ReadingStateTest {
         assertEquals(FailureKind.INVALID, failure(IllegalArgumentException("wrong tower")).kind)
         assertEquals(FailureKind.SERVER, failure(TelemetryHttpException(503)).kind)
         assertEquals(FailureKind.AUTH, failure(TelemetryHttpException(401)).kind)
-        assertEquals(FailureKind.AUTH, failure(TelemetryHttpException(403)).kind)
+        assertEquals(FailureKind.ROLE, failure(TelemetryHttpException(403)).kind)
+        assertEquals(FailureKind.TOWER, failure(TelemetryHttpException(404)).kind)
         assertEquals(FailureKind.PARAMETERS, failure(TelemetryHttpException(422)).kind)
     }
 
