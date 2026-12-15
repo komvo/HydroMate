@@ -53,7 +53,8 @@ class SettingsScreen(private val ui: Components) {
                session: Session? = null, currentDevice: String = "",
                login: (String, String) -> Unit = { _, _ -> }, logout: () -> Unit = {},
                chooseAccountTower: (Tower) -> Unit = {},
-               register: (String, String, String) -> Unit = { _, _, _ -> }, addTower: () -> Unit = {}) = with(ui) {
+               register: (String, String, String) -> Unit = { _, _, _ -> }, addTower: () -> Unit = {},
+               developer: Boolean = true, setDeveloper: (Boolean) -> Unit = {}, leaveTower: (Tower) -> Unit = {}) = with(ui) {
         environment = config.environment
         portalHeader(root, "Tu HydroMate", "Centro de conexión y preferencias", GlassSymbol.SETTINGS)
         fun field(parent: LinearLayout, title: String, value: String, id: Int,
@@ -104,21 +105,40 @@ class SettingsScreen(private val ui: Components) {
                 .apply { setPadding(0, dp(8), 0, 0) })
             else account.addView(button("Mis torres (${session.towers.size})", {
                 AlertDialog.Builder(context).setTitle("Torres de tu cuenta")
-                    .setItems(session.towers.map { "${it.name} · ${it.roleTitle}" }.toTypedArray()) { _, index -> chooseAccountTower(session.towers[index]) }
+                    .setItems(session.towers.map { "${it.name} · ${it.roleTitle}" }.toTypedArray()) { _, index ->
+                        val picked = session.towers[index]
+                        AlertDialog.Builder(context).setTitle(picked.name)
+                            .setItems(arrayOf("Ver esta torre", "Quitar de mi cuenta")) { _, action ->
+                                if (action == 0) chooseAccountTower(picked)
+                                else AlertDialog.Builder(context).setTitle("¿Quitar «${picked.name}»?")
+                                    .setMessage("Dejarás de verla en tu cuenta. La torre y sus lecturas no se borran: " +
+                                        "puedes volver a agregarla cuando quieras con «Agregar torre» y su código.")
+                                    .setPositiveButton("Quitar") { _, _ -> leaveTower(picked) }
+                                    .setNegativeButton("Cancelar", null).show()
+                            }.setNegativeButton("Cancelar", null).show()
+                    }
                     .setNegativeButton("Cancelar", null).show()
             }, false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
             account.addView(button("Cerrar sesión", logout, false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
         section(root, "Torre")
         val tower = card(root)
-        name = field(tower, "Nombre en este teléfono", config.name, 101)
-        tower.addView(button("Equipo y control", equipment, false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        if (developer) name = field(tower, "Nombre en este teléfono", config.name, 101)
+        else { name = null; server = null; device = null; age = null; diagnostic = null }
+        tower.addView(button("Equipo y control", equipment, false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(if (developer) 12 else 0) })
         if (saved.size > 1) tower.addView(button("Elegir torre guardada", {
             AlertDialog.Builder(context).setTitle("Torres en este teléfono")
                 .setItems(saved.map { "${it.name} · ${it.device}" }.toTypedArray()) { _, index -> chooseTower(saved[index]) }
                 .setNegativeButton("Cancelar", null).show()
         }, false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        section(root, "Conexión")
+        if (!developer) {
+            // Everyone else sees only whether HydroMate answers; addresses and diagnostics stay in developer mode.
+            section(root, "Estado")
+            val status = card(root)
+            connectionStatus = text("", 15, true, primary).also { status.addView(it) }
+            updateState(state, scenario > 0)
+        } else {
+        section(root, "Conexión · modo desarrollador")
         val connection = card(root)
         connection.addView(button("Entorno: ${config.environment.title}", {
             val environments = if (BuildConfig.DEBUG) ConnectionEnvironment.entries else listOf(ConnectionEnvironment.PRODUCTION)
@@ -135,7 +155,7 @@ class SettingsScreen(private val ui: Components) {
             server = field(form, "Servidor · dirección base sin /api", config.server, 103,
                 InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
             age = field(form, "Lectura antigua · referencia en minutos", config.age, 104, InputType.TYPE_CLASS_NUMBER)
-            form.addView(text("0 desactiva la referencia. Es una ayuda visual, no un indicador de conexión del ESP32.", 14, tint = muted))
+            form.addView(text("0 desactiva la referencia. Es una ayuda visual, no un indicador de conexión de la torre.", 14, tint = muted))
             disclosure(form, "guía USB, emulador y Wi-Fi") { guide ->
                 guide.addView(text("USB: 127.0.0.1:8000 con el enlace ADB preparado en la PC.\nEmulador Android: 10.0.2.2:8000.\nWi-Fi: requiere un servidor accesible en esa red.\nHTTP solo en debug; release requiere HTTPS.", 14, tint = muted))
             }
@@ -143,7 +163,10 @@ class SettingsScreen(private val ui: Components) {
         connection.addView(button(if (scenario > 0) "Guardar conexión real" else "Guardar y probar conexión", save),
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         disclosure(connection, "diagnóstico", diagnostics, { diagnostics = it }) { detail -> diagnostic = detail }
+        connection.addView(button("Salir del modo desarrollador", { setDeveloper(false) }, false),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         updateState(state, scenario > 0)
+        }
 
         section(root, "Apariencia")
         val design = card(root)
@@ -156,7 +179,7 @@ class SettingsScreen(private val ui: Components) {
         }
         design.addView(text("Movimiento breve al navegar; se respeta la desactivación de animaciones de Android.", 14, tint = muted).apply { setPadding(0, dp(10), 0, 0) })
 
-        if (PreviewSupport.options.isNotEmpty() && config.environment == ConnectionEnvironment.DEVELOPMENT) {
+        if (developer && PreviewSupport.options.isNotEmpty() && config.environment == ConnectionEnvironment.DEVELOPMENT) {
             section(root, "Demostración · solo debug")
             val demo = card(root)
             demo.addView(text("Escenarios locales sin conexión al equipo. No se activan al fallar el servidor.", 14, tint = muted))
@@ -179,14 +202,19 @@ class SettingsScreen(private val ui: Components) {
         credits.addView(button("Acerca del diseño", {
             help("HydroMate · Jardín líquido", "Inspirado en el optimismo ecológico de Frutiger Aero y en la jerarquía de materiales translúcidos de las interfaces actuales.\n\nEl emblema es decorativo: no representa volumen, plantas activas ni estado físico. El cristal desenfoca solo el fondo vegetal local; no refracta contenido en tiempo real.\n\nLas referencias visuales, procedencia y avisos están en la documentación del proyecto.")
         }, false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-        credits.addView(text("HydroMate ${BuildConfig.VERSION_NAME} · Jardín líquido", 12, tint = muted).apply { setPadding(0, dp(8), 0, 0) })
+        // Seven taps on the version open developer mode, as in Android's own settings.
+        var taps = 0
+        credits.addView(text("HydroMate ${BuildConfig.VERSION_NAME} · Jardín líquido", 12, tint = muted).apply {
+            setPadding(0, dp(8), 0, dp(8))
+            setOnClickListener { if (!developer && ++taps >= 7) { taps = 0; setDeveloper(true) } }
+        })
     }
 
     fun updateState(state: ReadingState, demonstration: Boolean) = with(ui) {
         connectionStatus?.text = if (demonstration) "Fuente de demostración · sin consultar servidor" else when (state) {
-            is ReadingState.Ready, is ReadingState.Empty -> "Servidor disponible en la última consulta"
-            is ReadingState.Loading -> if (state.requested) "Esperando medición nueva del ESP32…" else "Consultando servidor…"
-            is ReadingState.Failed -> "No podemos actualizar las lecturas"
+            is ReadingState.Ready, is ReadingState.Empty -> "Conectado a HydroMate"
+            is ReadingState.Loading -> if (state.requested) "Esperando una lectura nueva de la torre…" else "Comprobando la conexión…"
+            is ReadingState.Failed -> state.kind.title
             else -> "Conexión sin comprobar"
         }
         diagnostic?.let { detail ->

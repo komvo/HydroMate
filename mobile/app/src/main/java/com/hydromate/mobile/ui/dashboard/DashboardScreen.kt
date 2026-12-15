@@ -60,7 +60,7 @@ class DashboardScreen(private val ui: Components) {
         root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         val message = when (state) {
             is ReadingState.Failed -> "No podemos actualizar las lecturas"
-            is ReadingState.Loading -> if (state.requested) "Solicitando medición al ESP32…" else "Actualizando lecturas…"
+            is ReadingState.Loading -> if (state.requested) "Solicitando medición a la torre…" else "Actualizando lecturas…"
             is ReadingState.Empty -> "Sin lecturas para esta torre"
             is ReadingState.Ready -> "${if (old) "Sin datos recientes · última" else "Última"} lectura ${latest?.let { relativeTime(it.received) }.orEmpty()}"
             else -> "Consulta las lecturas de tu torre"
@@ -142,7 +142,7 @@ class DashboardScreen(private val ui: Components) {
         section(root, "Entender HydroMate")
         val learn = group(root)
         listRow(learn, GlassSymbol.IRRIGATION, "Cómo llegan tus datos", "De la torre a este teléfono") {
-            help("Cómo llegan tus datos", "1. La torre (ESP32) mide pH, temperatura, TDS, luz y nivel de agua.\n\n" +
+            help("Cómo llegan tus datos", "1. La torre mide pH, temperatura, TDS, luz y nivel de agua.\n\n" +
                 "2. Envía cada lectura cifrada al servidor de HydroMate cuando hay un cambio significativo y, como respaldo, cada 30 s.\n\n" +
                 "3. El servidor la guarda. Mientras ves Inicio o Historial, esta app consulta las últimas lecturas cada 2 s.\n\n" +
                 "Solicitar medición (botón ⟳ o deslizar hacia abajo) pide al equipo una lectura nueva. Si no responde a tiempo, la app lo indica y conserva las lecturas anteriores.\n\n" +

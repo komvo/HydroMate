@@ -94,6 +94,27 @@ class ProvisioningTest extends TestCase
         $this->announce()->assertJsonPath('claimed', true);
     }
 
+    public function test_leaving_a_tower_removes_only_my_membership_and_the_code_brings_it_back(): void
+    {
+        $this->announce()->assertOk();
+        $other = User::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($other, ['app']);
+        $this->postJson('/api/devices/claim', ['device_id' => 'hydromate-a1b2c3', 'code' => 'CODIGO-123'])->assertOk();
+        Sanctum::actingAs($user, ['app']);
+        $this->deleteJson('/api/devices/hydromate-a1b2c3/membership')->assertNotFound();
+        $this->postJson('/api/devices/claim', ['device_id' => 'hydromate-a1b2c3', 'code' => 'CODIGO-123'])->assertOk();
+
+        $this->deleteJson('/api/devices/hydromate-a1b2c3/membership')->assertNoContent();
+        $this->getJson('/api/me')->assertJsonPath('devices', []);
+        $this->assertSame('owner', $other->roleFor('hydromate-a1b2c3'));
+        $this->assertDatabaseHas('devices', ['device_id' => 'hydromate-a1b2c3']);
+        $this->deleteJson('/api/devices/hydromate-a1b2c3/membership')->assertNotFound();
+
+        $this->postJson('/api/devices/claim', ['device_id' => 'hydromate-a1b2c3', 'code' => 'CODIGO-123'])->assertOk();
+        $this->getJson('/api/me')->assertJsonPath('devices.0.device_id', 'hydromate-a1b2c3');
+    }
+
     public function test_claim_before_the_tower_announces_asks_to_wait(): void
     {
         Sanctum::actingAs(User::factory()->create(), ['app']);

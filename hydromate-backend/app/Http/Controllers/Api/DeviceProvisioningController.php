@@ -82,6 +82,20 @@ class DeviceProvisioningController extends Controller
         return response()->json(['device_id' => $device->device_id, 'name' => $device->name, 'role' => 'owner']);
     }
 
+    /**
+     * The user removes a tower from their account. Only their membership goes: the tower, its
+     * history and other members stay, and the same code adds it back later.
+     */
+    public function leave(Request $request, string $deviceId): Response
+    {
+        $device = Device::where('device_id', $deviceId)->first();
+        if (! $device || ! $device->users()->whereKey($request->user()->id)->exists()) {
+            return response()->noContent(404);
+        }
+        $device->users()->detach($request->user()->id);
+        return response()->noContent();
+    }
+
     public function mqttPasswd(): Response
     {
         $lines = Device::whereNotNull('mqtt_password_hash')->whereNotIn('device_id', Device::RESERVED_IDS)

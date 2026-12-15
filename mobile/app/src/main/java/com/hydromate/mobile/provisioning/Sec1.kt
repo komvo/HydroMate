@@ -5,7 +5,7 @@ import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
-class WrongTowerCodeException : java.io.IOException("El código de la torre no es correcto.")
+class WrongTowerCodeException : TowerTalkException("El código de la torre no es correcto. Revisa la etiqueta de la torre.")
 
 /**
  * Security 1 of ESP provisioning (the one the firmware opens with WiFiProv, D61):
@@ -25,10 +25,10 @@ class Sec1Client(code: String, privateKey: ByteArray = X25519.newPrivateKey()) {
     /** Reads SessionResp0 and answers SessionCmd1 with the encrypted device key. */
     fun command1(response0: ByteArray): ByteArray {
         val payload = sec1(response0, expectedType = 1)
-        val resp = payload.message(21) ?: throw java.io.IOException("La torre no inició la sesión.")
-        if (resp.long(1) != 0L) throw java.io.IOException("La torre rechazó la sesión (estado ${resp.long(1)}).")
-        val devicePub = resp.bytes(2)?.takeIf { it.size == 32 } ?: throw java.io.IOException("Clave de la torre inválida.")
-        val random = resp.bytes(3)?.takeIf { it.size == 16 } ?: throw java.io.IOException("Sesión de la torre inválida.")
+        val resp = payload.message(21) ?: throw TowerTalkException("La torre contestó algo inesperado. Apaga y enciende la torre, y vuelve a intentarlo.")
+        if (resp.long(1) != 0L) throw TowerTalkException("La torre contestó algo inesperado. Apaga y enciende la torre, y vuelve a intentarlo.")
+        val devicePub = resp.bytes(2)?.takeIf { it.size == 32 } ?: throw TowerTalkException("La torre contestó algo inesperado. Apaga y enciende la torre, y vuelve a intentarlo.")
+        val random = resp.bytes(3)?.takeIf { it.size == 16 } ?: throw TowerTalkException("La torre contestó algo inesperado. Apaga y enciende la torre, y vuelve a intentarlo.")
         val key = X25519.scalarMult(privateKey, devicePub)
         for (i in key.indices) key[i] = (key[i].toInt() xor codeHash[i].toInt()).toByte()
         cipher = Cipher.getInstance("AES/CTR/NoPadding").apply {
@@ -58,9 +58,9 @@ class Sec1Client(code: String, privateKey: ByteArray = X25519.newPrivateKey()) {
 
     private fun sec1(bytes: ByteArray, expectedType: Long): ProtoMessage {
         val data = ProtoMessage(bytes)
-        if (data.long(2) != 1L) throw java.io.IOException("La torre usa otra seguridad (no es HydroMate).")
-        val payload = data.message(11) ?: throw java.io.IOException("Respuesta de la torre inválida.")
-        if (payload.long(1) != expectedType) throw java.io.IOException("Respuesta de la torre inesperada.")
+        if (data.long(2) != 1L) throw TowerTalkException("Ese aparato no es una torre HydroMate.")
+        val payload = data.message(11) ?: throw TowerTalkException("La torre contestó algo inesperado. Apaga y enciende la torre, y vuelve a intentarlo.")
+        if (payload.long(1) != expectedType) throw TowerTalkException("La torre contestó algo inesperado. Apaga y enciende la torre, y vuelve a intentarlo.")
         return payload
     }
 }
@@ -81,15 +81,15 @@ object WifiConfig {
     /** RespSetWifiConfig (13) / RespApplyWifiConfig (15): status 0 = Success. */
     fun checkAck(bytes: ByteArray, expectedType: Long, field: Int) {
         val message = ProtoMessage(bytes)
-        if (message.long(1) != expectedType) throw java.io.IOException("Respuesta de la torre inesperada.")
+        if (message.long(1) != expectedType) throw TowerTalkException("La torre contestó algo inesperado. Apaga y enciende la torre, y vuelve a intentarlo.")
         val status = message.message(field)?.long(1) ?: 0L
-        if (status != 0L) throw java.io.IOException("La torre rechazó la red (estado $status).")
+        if (status != 0L) throw TowerTalkException("La torre no aceptó esa red. Elige la red otra vez y revisa la contraseña.")
     }
 
     fun parseStatus(bytes: ByteArray): Status {
         val message = ProtoMessage(bytes)
-        if (message.long(1) != 1L) throw java.io.IOException("Respuesta de la torre inesperada.")
-        val resp = message.message(11) ?: throw java.io.IOException("Estado de la torre inválido.")
+        if (message.long(1) != 1L) throw TowerTalkException("La torre contestó algo inesperado. Apaga y enciende la torre, y vuelve a intentarlo.")
+        val resp = message.message(11) ?: throw TowerTalkException("La torre contestó algo inesperado. Apaga y enciende la torre, y vuelve a intentarlo.")
         val state = State.entries.getOrElse(resp.long(2).toInt()) { State.DISCONNECTED }
         return Status(state, if (resp.has(10)) resp.long(10).toInt() else null)
     }
@@ -122,8 +122,8 @@ object WifiScan {
 
     private fun check(bytes: ByteArray, expectedType: Long): ProtoMessage {
         val message = ProtoMessage(bytes)
-        if (message.long(1) != expectedType) throw java.io.IOException("Respuesta de la torre inesperada.")
-        if (message.long(2) != 0L) throw java.io.IOException("La torre no pudo buscar redes (estado ${message.long(2)}).")
+        if (message.long(1) != expectedType) throw TowerTalkException("La torre contestó algo inesperado. Apaga y enciende la torre, y vuelve a intentarlo.")
+        if (message.long(2) != 0L) throw TowerTalkException("La torre no pudo buscar redes. Toca «Buscar de nuevo».")
         return message
     }
 

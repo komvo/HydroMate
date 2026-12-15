@@ -23,7 +23,7 @@ import android.widget.TextView
 import com.hydromate.mobile.Tower
 import com.hydromate.mobile.provisioning.TowerSetup
 import com.hydromate.mobile.provisioning.WifiNetwork
-import com.hydromate.mobile.provisioning.WrongTowerCodeException
+import com.hydromate.mobile.provisioning.TowerTalkException
 import com.hydromate.mobile.ui.Components
 import java.util.concurrent.ExecutorService
 
@@ -78,7 +78,7 @@ class AddTowerFlow(private val activity: Activity, private val ui: Components, p
     /** Called from the activity after the permission dialog. */
     fun onPermissions(granted: Boolean) {
         if (granted) start()
-        else release().also { ui.help("Permiso necesario", "Sin el permiso de dispositivos cercanos la app no puede encontrar la torre. Puedes darlo en Ajustes › Apps › HydroMate › Permisos.") }
+        else release().also { ui.help("Permiso necesario", "Sin el permiso de dispositivos cercanos la app no puede encontrar la torre. Puedes darlo en los Ajustes del teléfono › Apps › HydroMate › Permisos.") }
     }
 
     fun onActivityResult(requestCode: Int, resultCode: Int) {
@@ -90,7 +90,7 @@ class AddTowerFlow(private val activity: Activity, private val ui: Components, p
         val scanner = adapter?.bluetoothLeScanner ?: run { release(); ui.help("Bluetooth apagado", "Enciende el Bluetooth y vuelve a intentarlo."); return }
         val found = linkedMapOf<String, BluetoothDevice>()
         val names = ArrayAdapter<String>(activity, android.R.layout.simple_list_item_1, mutableListOf())
-        val hint = ui.text("Buscando torres cercanas…\n\nSi no aparece: mantén el botón BOOT de la torre 3 segundos para abrir el alta.", 14)
+        val hint = ui.text("Buscando torres cercanas…\n\nSi no aparece: mantén presionado 3 segundos el botón de la torre.", 14)
             .apply { setPadding(ui.dp(24), ui.dp(12), ui.dp(24), ui.dp(4)) }
         var dialog: AlertDialog? = null
         var chosen = false
@@ -106,7 +106,7 @@ class AddTowerFlow(private val activity: Activity, private val ui: Components, p
                 }
             }
             override fun onScanFailed(errorCode: Int) {
-                main.post { dialog?.dismiss(); ui.help("No se pudo buscar", "Error de Bluetooth $errorCode. Apaga y enciende el Bluetooth.") }
+                main.post { dialog?.dismiss(); ui.help("No se pudo buscar", "El Bluetooth del teléfono no pudo buscar torres. Apágalo y enciéndelo, y vuelve a intentarlo.") }
             }
         }
         val stop = Runnable { runCatching { scanner.stopScan(callback) } }
@@ -124,7 +124,7 @@ class AddTowerFlow(private val activity: Activity, private val ui: Components, p
         scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), callback)
         main.postDelayed({
             stop.run()
-            if (found.isEmpty()) hint.text = "No se encontró ninguna torre en modo alta.\n\nMantén el botón BOOT de la torre 3 segundos (o conéctala sin Wi-Fi configurado) y vuelve a buscar."
+            if (found.isEmpty()) hint.text = "No encontramos ninguna torre lista para agregarse.\n\nMantén presionado 3 segundos el botón de la torre y vuelve a buscar."
         }, 20_000)
     }
 
@@ -137,7 +137,7 @@ class AddTowerFlow(private val activity: Activity, private val ui: Components, p
     private fun askDetails(device: BluetoothDevice, deviceId: String, code: String = "", name: String = "") {
         val form = ui.column().apply { setPadding(ui.dp(24), ui.dp(8), ui.dp(24), 0) }
         form.addView(ui.text("Torre $deviceId", 14))
-        val codeField = field(form, "Código de la torre (etiqueta, 8+ caracteres)", code,
+        val codeField = field(form, "Código de la torre (viene en su etiqueta)", code,
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
         val nameField = field(form, "Nombre de la torre", name.ifEmpty { "Mi torre" }, InputType.TYPE_CLASS_TEXT)
         AlertDialog.Builder(activity).setTitle("Datos de la torre").setView(form)
@@ -173,10 +173,13 @@ class AddTowerFlow(private val activity: Activity, private val ui: Components, p
         }
     }
 
+    /** Only messages written for the person reach the screen; system texts (addresses, ports) never do. */
     private fun explain(error: Throwable) = when (error) {
-        is WrongTowerCodeException -> "El código de la torre no es correcto. Revisa la etiqueta (o el comando serie WIFI CODE)."
-        is java.io.IOException -> error.message ?: "Se perdió la conexión."
-        else -> error.message ?: "Algo salió mal."
+        is TowerTalkException, is TowerSetup.Failure, is com.hydromate.mobile.LoginException ->
+            error.message ?: "Algo salió mal. Vuelve a intentarlo."
+        is java.io.IOException, is com.hydromate.mobile.TelemetryHttpException ->
+            "No pudimos comunicarnos con el servidor de HydroMate. Revisa el internet del teléfono; si sigue igual, inténtalo más tarde."
+        else -> "Algo salió mal. Vuelve a intentarlo."
     }
 
     private fun quit(setup: TowerSetup) {

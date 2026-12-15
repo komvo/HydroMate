@@ -14,6 +14,7 @@ import com.hydromate.mobile.Tower
  * The Bluetooth link stays open between both steps while the person picks the network.
  */
 class TowerSetup(private val context: Context, private val server: String, private val production: Boolean, private val token: String) {
+    /** A problem the person can act on; its message is written for them. */
     class Failure(message: String) : java.io.IOException(message)
 
     private var device: BluetoothDevice? = null
@@ -25,7 +26,7 @@ class TowerSetup(private val context: Context, private val server: String, priva
     fun open(device: BluetoothDevice, deviceId: String, code: String, progress: (String) -> Unit): List<WifiNetwork> {
         close()
         this.device = device; this.code = code
-        progress("Conectando por Bluetooth con $deviceId…")
+        progress("Conectando con la torre…")
         val link = BleLink.connect(context, device).also { this.link = it }
         try {
             progress("Comprobando el código de la torre…")
@@ -102,15 +103,27 @@ class TowerSetup(private val context: Context, private val server: String, priva
         }
         close()
 
-        progress("La torre se está registrando en el servidor…")
+        progress("La torre ya tiene Wi-Fi. Agregándola a tu cuenta…")
         val deadline = System.currentTimeMillis() + 120_000
+        var serverUnreachable = false
         while (true) {
             if (cancelled()) throw Failure("Cancelado.")
-            when (val claim = AuthApi.claim(server, token, deviceId, code, name, production)) {
+            val claim = try {
+                AuthApi.claim(server, token, deviceId, code, name, production).also { serverUnreachable = false }
+            } catch (error: java.io.IOException) {
+                if (error is com.hydromate.mobile.LoginException) throw Failure(error.message ?: "No se pudo agregar la torre.")
+                serverUnreachable = true; null  // no answer from the server: keep trying until the deadline
+            } catch (error: com.hydromate.mobile.TelemetryHttpException) {
+                serverUnreachable = true; null
+            }
+            when (claim) {
                 is AuthApi.Claim.Done -> return claim.tower
-                AuthApi.Claim.BadCode -> throw Failure("El servidor no aceptó el código de la torre.")
-                AuthApi.Claim.NotAnnounced -> if (System.currentTimeMillis() > deadline)
-                    throw Failure("La torre tiene Wi-Fi pero no llegó al servidor. Revisa que esa red tenga Internet y vuelve a intentarlo desde «Agregar torre».")
+                AuthApi.Claim.BadCode -> throw Failure("El código de la torre no es correcto. Revisa la etiqueta de la torre.")
+                AuthApi.Claim.NotAnnounced, null -> if (System.currentTimeMillis() > deadline) throw Failure(
+                    if (serverUnreachable) "La torre ya tiene Wi-Fi, pero no pudimos comunicarnos con el servidor de HydroMate. " +
+                        "Puede estar en mantenimiento: inténtalo más tarde desde «Agregar torre». No hace falta repetir el Wi-Fi."
+                    else "La torre se conectó al Wi-Fi, pero no logra llegar a internet. Revisa que esa red tenga internet " +
+                        "y vuelve a intentarlo desde «Agregar torre».")
             }
             Thread.sleep(4000)
         }

@@ -23,6 +23,8 @@ Route::middleware(['auth:sanctum', CheckAbilities::class.':app'])->group(functio
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/devices/claim', [DeviceProvisioningController::class, 'claim'])->middleware('throttle:claim');
+    Route::delete('/devices/{deviceId}/membership', [DeviceProvisioningController::class, 'leave'])
+        ->where('deviceId', '[A-Za-z0-9_-]{1,64}');
 
     Route::get('/measurements', [MeasurementController::class, 'index']);
     Route::get('/measurements/latest', [MeasurementController::class, 'latest']);

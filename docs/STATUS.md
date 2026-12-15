@@ -1,5 +1,43 @@
 # Estado actual de HydroMate
 
+## Al 14/12/2026 (lo más reciente; las secciones de abajo son historia fechada)
+
+**En producción** (`https://hydromate-kevin.duckdns.org:9443`, `/api/version` = commit vivo; la
+VPS se actualiza sola desde `main` cada 2 min):
+- Cuentas y torres por usuario (D82), control remoto (D83) y versión visible: desplegados el 06/12.
+- Alta sin administrador (D86, 07/12): cuenta creada en la app; «Agregar torre» pasa el Wi-Fi por
+  Bluetooth eligiendo la red de una lista que escanea la torre (solo 2.4 GHz); la torre se anuncia
+  y recibe su propio usuario MQTT; Mosquitto recarga las contraseñas cada 10 s.
+
+**Probado con la torre real el 07/12** (`hydromate-01`, Xiaomi Android 14): alta por Bluetooth
+completa, reinicio, anuncio, MQTT con usuario propio y lecturas guardadas. Correcciones que salieron
+de esa prueba en D86 (memoria del arranque de alta, tiempo de espera del anuncio, lista de redes).
+
+**Calibración:** el usuario ajustó los sensores (08/12), pero `CAL SHOW` (14/12) muestra pH y TDS en
+`default`, sin fecha: falta la calibración por serie de `CALIBRACION.md`. Sin ella no hay dosificación automática.
+
+**Pendiente — software:**
+- Resuelto 14/12: una muestra en conflicto (1801, captada el 07/12) ya no detiene la cola; queda apartada
+  en NVS (`QUEUE QUARANTINE`) y las demás se guardaron. Grabado en `hydromate-01`.
+- App 14/12: quitar torre de la cuenta, mensajes en lenguaje sencillo y datos técnicos solo en modo
+  desarrollador (7 toques en la versión).
+- Con la estación sellada el botón BOOT no es accesible: falta que la torre abra el alta sola si no
+  encuentra su Wi-Fi.
+- Respaldos (D84): programar el cron en la VPS y una copia fuera de ella.
+
+**Pendiente — banco, sin piezas impresas:**
+- Válvulas con liga y servo (`PRUEBA_VALVULAS_LIGA.md`); confirmar si los MG90S son de giro
+  continuo (el firmware lo asume). Faltan 2 válvulas por imprimir.
+- Bomba por el MOSFET desde GPIO25, corriente medida y fusible elegido (`PRUEBA_BOMBA_FUSIBLE.md`).
+- Sin asignar todavía: arneses Superseal crimpados a su medida, XL4015 a 5 V, barrenos del
+  depósito y prueba de fugas del flotador, desconexión larga y control remoto en físico.
+
+**Pendiente — al llegar las impresiones:** pegado, tomas con junta y silicón (~24 h de curado),
+empalme de luces en el anillo, montaje y pruebas de sellado (2 h sumergido), fugas y temperatura
+interna con carga (1–2 h). Guía: `ARMADO_3D.md`.
+
+---
+
 Consolidación documental: 27/10/2026. Últimas evidencias físicas: 21/10/2026.
 La consolidación no repitió ensayos de hardware ni consultó la VPS.
 
@@ -52,9 +90,53 @@ D65 (28/10): el firmware gobierna la **bomba de recirculación** con decisión l
   24 V; el módulo MOSFET y el control desde GPIO25 no estaban conectados (D77). La
   corriente de arranque tampoco se midió.
 
-Los cuatro canales A/B/Up/Down, la seguridad de dosificación y el cierre sin energía
-siguen por implementar con validación física. No están completos usuarios/Sanctum, avisos/FCM, BLE,
-perfiles ni control remoto de actuadores. D61 conserva Arduino-ESP32 modular;
+D80 (11/11): **dosificación A/B/pH Up/pH Down implementada en firmware**, probada en PC
+(`dosing_control_test.cpp`, `calibration_test.cpp`) y compilada para ESP32 (core 3.3.12).
+- Una válvula a la vez, pulso con tope de 5 s, interbloqueos por nivel, bomba, reloj,
+  sensores, calibración vigente y límite diario; diario NVS de dosis en curso, A→B
+  encadenado, fallas enclavadas con alarma. Detalle en DECISIONS D80.
+- Calibración pH (2 puntos) y TDS (1 punto) por serie con fecha y vigencia
+  (`docs/CALIBRACION.md`). Sin calibración vigente no hay dosificación automática.
+- Telemetría v3 con objeto opcional `actuators`; Laravel lo valida y guarda (PHP 30/208).
+  Desplegar primero el backend (migración `actuators`) y después el firmware nuevo:
+  sin la columna la API responde 500 y el bridge reintenta sin perder la muestra.
+- Prueba física: **pendiente**, procedimiento en `docs/PRUEBA_DOSIFICACION.md`. El cierre
+  sin energía del SG90 sigue sin comprobar (`HYDROMATE_SERVO_HOLD 1` hasta entonces).
+
+D81 (11/11): **historial durante desconexión**. Cola LittleFS de 2048 muestras con CRC,
+prioridad de eventos sobre periódicas, respaldo cada 5 min sin conexión y aviso
+`queue_dropped:N` de cualquier pérdida. La API ordena por hora de adquisición.
+Probado en PC (simulación de 24 h) y PHP 31/217; compila para ESP32 (87 % flash).
+Corte prolongado físico: **pendiente**, `docs/PRUEBA_DESCONEXION.md`.
+
+D82 (11/11): **autenticación y autorización por torre (H-12)**. Login con token Sanctum,
+torres con dueño/operador/lector, 404 para torres ajenas, credencial separada del bridge,
+cuentas solo por artisan. Android con Ajustes › Cuenta. PHP 40/287, Android JVM 42 (4
+opt-in omitidas), lint y release; bridge 7/7. **No desplegado**: requiere el paso a paso
+de PRODUCTION.md (token del bridge, migración, cuenta y torre).
+
+D83 (11/11): **control remoto funcional de ida y vuelta (H-13)**. hm-control-1 con pausa
+y reanudación de bomba, dosificación automática y pulso de prueba; API con rol
+operator/owner, una orden en curso, vencimiento a 30 s y estados `unconfirmed`/`expired`;
+bridge con publicación y retorno de respuestas; ESP32 aplica en la tarea de seguridad con
+sus interbloqueos; pantalla Control de Android funcional. PHP 46/338, Android JVM 46 (4
+opt-in), bridge 9/9, C++ y compilación ESP32 (88 %). Demostración física: **pendiente**,
+`docs/PRUEBA_CONTROL_REMOTO.md`.
+
+D84 (11/11): **respaldo y restauración comprobados** de PostgreSQL y de la bandeja del
+bridge (`deployment/backup.sh`, `restore.sh`): checksums, conteo de filas comparado,
+retención 14. Simulacro de pérdida total de volúmenes en proyecto aislado: todo volvió
+(`docs/evidence/backup-restore-2026-11-11/`). Pendiente en la VPS: programar cron, copia
+fuera del servidor y un simulacro con datos reales.
+
+D85 (11/11): **prueba de la bomba y fusible (H-10) preparada, sin medir**. Errata de la
+P7 del 28/10 (no validó la salida: bomba directo a 24 V), comandos de banco `PUMP
+PAUSE/RESUME/STATUS`, `scripts/fuse_check.py` (I²t de arranque, reglas continua/arranque/
+protección/falla; 4 pruebas) y `docs/PRUEBA_BOMBA_FUSIBLE.md`. Las corrientes, tiempos y
+el fusible elegido dependen de mediciones en banco.
+
+No están completos avisos/FCM, BLE,
+perfiles ni control remoto de luces o de recetas (las luces ya siguen un horario local en el firmware, 28/11). D61 conserva Arduino-ESP32 modular;
 no obliga a migrar a ESP-IDF. Control hm-control-1 es diseño; measure ya existe.
 
 ## Entregas y presupuesto
@@ -134,4 +216,4 @@ generados por `build.py`. No verificado: impresión, ajuste, estanqueidad,
 temperatura de la fuente. Placas pH/TDS y fuente medidas a mano
 (aprox.), igual que sondas y cables; resto de vendedor. Depósito 580×480, cuerpo 330
 (aprox.); plano de barrenos y ubicación de módulos generado; estación en la pared frontal. Flotador de nivel horizontal
-montado directo en la pared frontal. Pendiente: PCB de luces. DOSE-01 no modelado (decisión pendiente).
+montado directo en la pared frontal. Luces: 3 de las 4 barras conectadas directo, sin las placas del clip (28/11). DOSE-01 no modelado (decisión pendiente).

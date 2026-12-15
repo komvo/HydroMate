@@ -74,6 +74,13 @@ object AuthApi {
         }
     }
 
+    /** Takes the tower out of this account; 404 means it was already gone, which is fine. */
+    fun leave(base: String, token: String, deviceId: String, production: Boolean) {
+        require(deviceId.matches(Regex("[A-Za-z0-9_-]{1,64}"))) { "Torre inválida." }
+        val (status, _) = call(base, "/api/devices/$deviceId/membership", "DELETE", token, null, production)
+        if (status != 204 && status != 404) throw TelemetryHttpException(status)
+    }
+
     internal fun firstError(json: JSONObject): String? {
         val errors = json.optJSONObject("errors") ?: return json.optString("message").ifBlank { null }
         val key = errors.keys().asSequence().firstOrNull() ?: return null

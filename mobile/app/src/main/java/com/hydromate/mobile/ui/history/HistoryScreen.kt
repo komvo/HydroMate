@@ -33,7 +33,7 @@ class HistoryScreen(private val ui: Components) {
             empty.gravity = Gravity.CENTER_HORIZONTAL
             empty.addView(icon(GlassSymbol.HISTORY, 64))
             empty.addView(text(when (state) {
-                is ReadingState.Loading -> if (state.requested) "Solicitando medición al ESP32…" else "Actualizando historial…"
+                is ReadingState.Loading -> if (state.requested) "Solicitando medición a la torre…" else "Actualizando historial…"
                 is ReadingState.Failed -> "No podemos actualizar las lecturas"
                 else -> "Aún no hay lecturas"
             }, 20, true).apply { gravity = Gravity.CENTER })

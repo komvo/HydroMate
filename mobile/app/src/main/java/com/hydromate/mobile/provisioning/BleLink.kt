@@ -14,6 +14,9 @@ import java.util.concurrent.TimeUnit
  * "prov-config"...): a request is a write and its answer a read of the same characteristic.
  * All calls block: use them from a worker thread, never from the UI thread.
  */
+/** A problem talking with the tower over Bluetooth; its message is written for the person. */
+open class TowerTalkException(message: String) : java.io.IOException(message)
+
 @SuppressLint("MissingPermission") // the caller asks BLUETOOTH_CONNECT/SCAN before using this class
 class BleLink private constructor(private val gatt: BluetoothGatt, private val events: LinkedBlockingQueue<Event>) : AutoCloseable {
     private sealed class Event {
@@ -55,17 +58,17 @@ class BleLink private constructor(private val gatt: BluetoothGatt, private val e
                 }
             }
             val gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
-                ?: throw java.io.IOException("No se pudo abrir Bluetooth con la torre.")
+                ?: throw TowerTalkException("No se pudo usar el Bluetooth del teléfono. Apágalo y enciéndelo, y vuelve a intentarlo.")
             val link = BleLink(gatt, events)
             try {
                 val state = events.poll(20, TimeUnit.SECONDS) as? Event.State
-                if (state?.connected != true) throw java.io.IOException("La torre no respondió por Bluetooth. Acércate y vuelve a intentar.")
+                if (state?.connected != true) throw TowerTalkException("La torre no contestó. Acerca el teléfono a la torre y revisa que siga encendida.")
                 // Bigger packets are only an optimization: some phones never answer the MTU request
                 // (the first test waited 15 s for it and gave up). Wait briefly, then go on; Android
                 // splits long writes and reads on its own at the default size.
                 Thread.sleep(600)  // let the connection-parameter update settle first
                 if (gatt.requestMtu(256)) link.awaitMtu()
-                if (!gatt.discoverServices()) throw java.io.IOException("No se pudieron leer los servicios de la torre.")
+                if (!gatt.discoverServices()) throw TowerTalkException("La torre no contestó bien. Apaga y enciende la torre, y vuelve a intentarlo.")
                 link.await(expectSuccess = true)
                 link.mapEndpoints()
                 return link
@@ -82,7 +85,7 @@ class BleLink private constructor(private val gatt: BluetoothGatt, private val e
             if (left <= 0) return
             when (val event = events.poll(left, TimeUnit.MILLISECONDS)) {
                 null, is Event.Mtu -> return
-                is Event.State -> if (!event.connected) throw java.io.IOException("Se cortó el Bluetooth con la torre.")
+                is Event.State -> if (!event.connected) throw TowerTalkException("Se cortó la conexión con la torre. Acerca el teléfono y vuelve a intentarlo.")
                 is Event.Done -> Unit
             }
         }
@@ -91,12 +94,12 @@ class BleLink private constructor(private val gatt: BluetoothGatt, private val e
     private fun await(expectSuccess: Boolean = false): Event.Done {
         while (true) {
             when (val event = events.poll(TIMEOUT_S, TimeUnit.SECONDS)) {
-                null -> throw java.io.IOException("La torre dejó de responder por Bluetooth.")
+                null -> throw TowerTalkException("La torre dejó de contestar. Acerca el teléfono y vuelve a intentarlo.")
                 is Event.Mtu -> Unit  // a late MTU answer is not the reply being waited for
-                is Event.State -> if (!event.connected) throw java.io.IOException("Se cortó el Bluetooth con la torre.")
+                is Event.State -> if (!event.connected) throw TowerTalkException("Se cortó la conexión con la torre. Acerca el teléfono y vuelve a intentarlo.")
                 is Event.Done -> {
                     if (expectSuccess && event.status != BluetoothGatt.GATT_SUCCESS)
-                        throw java.io.IOException("Error de Bluetooth con la torre (${event.status}).")
+                        throw TowerTalkException("La torre no aceptó la conexión. Apaga y enciende la torre, y vuelve a intentarlo.")
                     return event
                 }
             }
@@ -111,13 +114,13 @@ class BleLink private constructor(private val gatt: BluetoothGatt, private val e
             endpoints[name] = characteristic
         }
         if ("prov-session" !in endpoints || "prov-config" !in endpoints)
-            throw java.io.IOException("Ese equipo no es una torre HydroMate en modo alta.")
+            throw TowerTalkException("Ese aparato no es una torre HydroMate lista para agregarse.")
     }
 
     /** Writes [request] to the endpoint and reads its answer. */
     @Suppress("DEPRECATION")
     fun exchange(endpoint: String, request: ByteArray): ByteArray {
-        val characteristic = endpoints[endpoint] ?: throw java.io.IOException("La torre no tiene $endpoint.")
+        val characteristic = endpoints[endpoint] ?: throw TowerTalkException("Ese aparato no es una torre HydroMate lista para agregarse.")
         val started = if (Build.VERSION.SDK_INT >= 33)
             gatt.writeCharacteristic(characteristic, request, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothStatusCodes.SUCCESS
         else {
@@ -125,9 +128,9 @@ class BleLink private constructor(private val gatt: BluetoothGatt, private val e
             characteristic.value = request
             gatt.writeCharacteristic(characteristic)
         }
-        if (!started) throw java.io.IOException("No se pudo escribir en la torre.")
+        if (!started) throw TowerTalkException("La torre dejó de contestar. Acerca el teléfono y vuelve a intentarlo.")
         await(expectSuccess = true)
-        if (!gatt.readCharacteristic(characteristic)) throw java.io.IOException("No se pudo leer la respuesta de la torre.")
+        if (!gatt.readCharacteristic(characteristic)) throw TowerTalkException("La torre dejó de contestar. Acerca el teléfono y vuelve a intentarlo.")
         return await(expectSuccess = true).value ?: ByteArray(0)
     }
 

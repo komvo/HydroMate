@@ -592,7 +592,20 @@ void received(char* topic, byte* data, unsigned int length) {
     loadNextPending();
     lastRetry = millis() - RETRY_MS; // drain the backlog without waiting for the retry period
   } else if (strcmp(status, "rejected") == 0 || strcmp(status, "conflict") == 0) {
-    halt("API rechazo/conflicto: pendiente conservado, no renumerar");
+    // One disputed sample used to halt all telemetry for good (07/12/2026: sequence 1801). It is
+    // still never renumbered: it goes aside whole (serial + NVS "quarantine", the last one) and the
+    // queue carries on. `QUEUE QUARANTINE` prints it again.
+    Serial.printf("QUARANTINE status=%s sequence=%llu: muestra apartada sin renumerar; la cola sigue\n",
+                  status, pendingSequence);
+    Serial.println(pending);
+    String kept = String("{\"status\":\"") + status + "\",\"sample\":" + pending + "}";
+    if (storage.putString("quarantine", kept) == 0) Serial.println("QUARANTINE_NVS_FAIL: solo queda la copia de arriba");
+    bool removed = legacyPending ? storage.remove("pending") : queueRemove(pendingSequence);
+    if (!removed) { halt("No se pudo apartar la muestra en conflicto"); return; }
+    legacyPending = false;
+    pending = "";
+    loadNextPending();
+    lastRetry = millis() - RETRY_MS;
   }
 }
 
@@ -1202,6 +1215,14 @@ void handleCommand(String line) {
     return;
   }
   if (verb == "WIFI") { wifiCommand(arg1); return; }
+  if (verb == "QUEUE") {
+    if (arg1 == "QUARANTINE") {
+      String kept = storage.getString("quarantine", "");
+      Serial.println(kept.isEmpty() ? "QUARANTINE ninguna" : (String("QUARANTINE ") + kept).c_str());
+    } else Serial.printf("QUEUE queued=%u pending=%llu next=%llu limit=%llu halted=%d\n", static_cast<unsigned>(queuedCount()),
+                         pending.isEmpty() ? 0ULL : pendingSequence, nextSequence, limitSequence, halted);
+    return;
+  }
   if (verb == "PUMP") {
     // Bench (H-10): repeat starts and stops for current/voltage captures without moving the float.
     // Same path as the remote pause: it can only stop the pump; RESUME hands control back to the
@@ -1237,7 +1258,7 @@ void handleCommand(String line) {
     updateLights();
     return;
   }
-  Serial.println("CMD_ERROR comandos: CAL SHOW|PH <ref>|PH SAVE|TDS <ppm>|CHECK PH|TDS <ref>|CLEAR; DOSE STATUS|TEST|RESET|AUTO; PUMP STATUS|PAUSE <s>|RESUME; LIGHT STATUS|ON|OFF|AUTO; WIFI STATUS|SETUP|FORGET");
+  Serial.println("CMD_ERROR comandos: CAL SHOW|PH <ref>|PH SAVE|TDS <ppm>|CHECK PH|TDS <ref>|CLEAR; DOSE STATUS|TEST|RESET|AUTO; PUMP STATUS|PAUSE <s>|RESUME; LIGHT STATUS|ON|OFF|AUTO; WIFI STATUS|CODE|SETUP|FORGET; QUEUE STATUS|QUARANTINE");
 }
 
 void printLights() {

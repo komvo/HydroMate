@@ -51,6 +51,7 @@ class MainActivity : Activity() {
     private var metric = Metric.PH
     private var scenario = 0
     private var appearance = "aero"
+    private var developer = false
     private lateinit var connections: ConnectionStore
     private lateinit var auth: AuthStore
     private lateinit var config: ConnectionSettings
@@ -79,6 +80,9 @@ class MainActivity : Activity() {
         connections = ConnectionStore(this)
         auth = AuthStore(this)
         config = connections.current()
+        // Server addresses, local bench and diagnostics are for developers: everyone else uses production.
+        developer = getSharedPreferences("developer", MODE_PRIVATE).getBoolean("enabled", false)
+        if (!developer && config.environment != ConnectionEnvironment.PRODUCTION) config = connections.profile(ConnectionEnvironment.PRODUCTION)
         connections.save(config)
         draft = ConnectionDraft(savedInstanceState?.getString("draft_server") ?: config.server,
             savedInstanceState?.getString("draft_device") ?: config.device,
@@ -306,6 +310,35 @@ class MainActivity : Activity() {
         }
     }
     private fun chooseAccountTower(tower: Tower) = selectSavedTower(config.copy(device = tower.deviceId, name = tower.name))
+    private fun setDeveloper(enabled: Boolean) {
+        developer = enabled
+        getSharedPreferences("developer", MODE_PRIVATE).edit().putBoolean("enabled", enabled).apply()
+        if (!enabled && config.environment != ConnectionEnvironment.PRODUCTION) chooseEnvironment(ConnectionEnvironment.PRODUCTION)
+        else render()
+        android.widget.Toast.makeText(this, if (enabled) "Modo desarrollador activado" else "Modo desarrollador desactivado",
+            android.widget.Toast.LENGTH_SHORT).show()
+    }
+    /** Removes the tower from this account only: its history stays and its code adds it back. */
+    private fun leaveTower(tower: Tower) {
+        val session = auth.load(config.environment, config.server) ?: return
+        val server = config.server; val environment = config.environment
+        val production = environment == ConnectionEnvironment.PRODUCTION
+        executor.submit {
+            val result = runCatching { AuthApi.leave(server, session.token, tower.deviceId, production) }
+            runOnUiThread {
+                if (isDestroyed || isFinishing || config.server != server || config.environment != environment) return@runOnUiThread
+                result.onFailure { error ->
+                    ui.help("No se pudo quitar la torre", failure(error).kind.explanation); return@runOnUiThread
+                }
+                val updated = session.copy(towers = session.towers.filter { it.deviceId != tower.deviceId })
+                auth.save(environment, server, updated)
+                val next = updated.towers.firstOrNull()
+                if (config.device == tower.deviceId && next != null) chooseAccountTower(next)
+                else { if (config.device == tower.deviceId) invalidateRequest(); render() }
+                ui.help("Torre quitada", "${tower.name} ya no está en tu cuenta. Para volver a agregarla usa «Agregar torre» con su código.")
+            }
+        }
+    }
     private fun requestIdentity() = "${config.environment}\n${config.server}\n${config.device}"
     private fun refresh() = refreshData(requestNew = true)
     private fun refreshData(requestNew: Boolean = false, background: Boolean = false) {
@@ -395,7 +428,7 @@ class MainActivity : Activity() {
                     recreate()
                 }, scenario, ::selectScenario, connections.saved(), ::selectSavedTower, ::chooseEnvironment,
                 auth.load(config.environment, config.server), config.device, ::signIn, ::signOut, ::chooseAccountTower,
-                ::register, ::addTower)
+                ::register, ::addTower, developer, ::setDeveloper, ::leaveTower)
         }
         navigation.show(destination, ::navigate)
     }

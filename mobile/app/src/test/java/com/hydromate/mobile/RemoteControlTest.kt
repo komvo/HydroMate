@@ -44,7 +44,7 @@ class RemoteControlTest {
                 JSONObject().put("action", "pump_pause").put("seconds", 300), pollMs = 5)
             assertTrue(outcome.accepted)
             assertEquals("PAUSED", outcome.result["pump"])
-            assertEquals("El ESP32 aplicó la orden.", RemoteControl.explain(outcome))
+            assertEquals("La torre aplicó la orden.", RemoteControl.explain(outcome))
         } finally { api.stop(0) }
     }
 
@@ -54,7 +54,7 @@ class RemoteControlTest {
             val outcome = RemoteControl.send("http://127.0.0.1:${api.address.port}", "hydromate-01", "tok", false,
                 JSONObject().put("action", "dose_pulse").put("channel", "A").put("ms", 500), pollMs = 5)
             assertFalse(outcome.accepted)
-            assertEquals("El ESP32 la rechazó: nivel de agua bajo.", RemoteControl.explain(outcome))
+            assertEquals("La torre la rechazó: nivel de agua bajo.", RemoteControl.explain(outcome))
         } finally { api.stop(0) }
         assertTrue(RemoteControl.explain(CommandOutcome(id, "unconfirmed", null, emptyMap())).contains("no respondió"))
     }

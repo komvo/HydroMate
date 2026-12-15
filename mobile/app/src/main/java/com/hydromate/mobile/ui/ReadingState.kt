@@ -19,18 +19,18 @@ enum class Destination(val title: String, val icon: GlassSymbol) {
 }
 
 enum class FailureKind(val title: String, val explanation: String) {
-    DEVICE_TIMEOUT("No llegó una medición nueva", "El equipo no confirmó la solicitud a tiempo. Revisa su conexión y vuelve a intentarlo."),
-    REQUEST_UNAVAILABLE("Solicitud no disponible", "Esta API o torre todavía no admite solicitudes de lectura. Revisa la versión desplegada."),
-    RATE_LIMIT("Espera antes de solicitar otra lectura", "Se alcanzó el límite de solicitudes. Intenta de nuevo en un minuto."),
-    TIMEOUT("El servidor está tardando", "La consulta no terminó a tiempo. Puedes volver a intentarlo."),
-    NETWORK("No pudimos acceder al servidor", "Revisa el servidor y la conexión USB o Wi-Fi del teléfono."),
-    INVALID("No pudimos interpretar las lecturas", "La respuesta está incompleta o no coincide con esta torre. No mostramos valores dudosos."),
-    AUTH("Inicia sesión", "Tu sesión no existe o venció. Entra con tu cuenta en Ajustes › Cuenta."),
-    ROLE("Tu acceso es de solo lectura", "Puedes ver esta torre, pero pedir lecturas o controlar requiere el rol de operador o propietario."),
-    TOWER("Torre no disponible", "Tu cuenta no tiene acceso a esta torre o todavía no tiene telemetría. Elige una torre de tu cuenta en Ajustes."),
-    PARAMETERS("Revisa la conexión configurada", "El servidor rechazó los parámetros de consulta."),
-    SERVER("El servicio no está disponible", "El servidor respondió con un error. Vuelve a intentarlo más tarde."),
-    ADDRESS("Revisa la dirección del servidor", "Introduce una dirección base y una torre válidas en Ajustes.")
+    DEVICE_TIMEOUT("No llegó una medición nueva", "La torre no contestó a tiempo. Revisa que esté encendida y con Wi-Fi, y vuelve a intentarlo."),
+    REQUEST_UNAVAILABLE("Todavía no disponible", "Esta torre todavía no permite pedir una lectura al momento. Las lecturas siguen llegando solas."),
+    RATE_LIMIT("Espera antes de solicitar otra lectura", "Pediste varias lecturas seguidas. Intenta de nuevo en un minuto."),
+    TIMEOUT("HydroMate está tardando", "No recibimos respuesta a tiempo. Vuelve a intentarlo en un momento."),
+    NETWORK("Sin conexión con HydroMate", "Revisa el internet del teléfono. Si sigue igual, el servicio puede estar en mantenimiento: inténtalo más tarde."),
+    INVALID("No pudimos leer los datos", "Llegaron datos incompletos. Para no mostrarte valores dudosos, no los enseñamos."),
+    AUTH("Inicia sesión", "Tu sesión terminó. Entra con tu cuenta en Más › Cuenta."),
+    ROLE("Tu acceso es de solo lectura", "Puedes ver esta torre, pero solo su dueño puede pedir lecturas o controlarla."),
+    TOWER("Torre no disponible", "Esta torre no está en tu cuenta o todavía no manda lecturas. Elige una en Más › Mis torres."),
+    PARAMETERS("No pudimos consultar esta torre", "Vuelve a elegirla en Más › Mis torres."),
+    SERVER("HydroMate no está disponible", "El servicio tuvo un problema. Vuelve a intentarlo más tarde."),
+    ADDRESS("Revisa la conexión", "La dirección del servidor o de la torre no es válida (Más › Modo desarrollador).")
 }
 
 sealed class ReadingState {

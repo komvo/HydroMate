@@ -22,14 +22,14 @@ class ControlScreen(private val ui: Components) {
                state: ControlState = ControlState(),
                pausePump: (Int) -> Unit = {}, resumePump: () -> Unit = {},
                setAuto: (Boolean) -> Unit = {}, pulse: (String, Int) -> Unit = { _, _ -> }) = with(ui) {
-        portalHeader(root, "Control", "Órdenes que el ESP32 confirma", GlassSymbol.CONTROL)
+        portalHeader(root, "Control", "Órdenes que la torre confirma", GlassSymbol.CONTROL)
         val a = state.actuators
         val panel = card(root)
         if (a.isEmpty()) {
             panel.addView(badge("Sin estado reportado"))
-            panel.addView(text("El ESP32 todavía no envía el estado de la bomba y la dosificación en su telemetría.", 15, tint = muted))
+            panel.addView(text("La torre todavía no envía el estado de la bomba y la dosificación en su telemetría.", 15, tint = muted))
         } else {
-            panel.addView(badge("Reportado por el ESP32" + (state.reportedAt?.let { " · ${relativeTime(it)}" } ?: "")))
+            panel.addView(badge("Reportado por la torre" + (state.reportedAt?.let { " · ${relativeTime(it)}" } ?: "")))
             panel.addView(text("Bomba: ${pumpText(a["pump"])}", 20, true).apply { setPadding(0, dp(8), 0, dp(2)) })
             panel.addView(text("Alarma: ${if (a["alarm"] == "true") "encendida" else "apagada"}", 15, tint = muted))
             panel.addView(text("Dosificación: ${phaseText(a["dosing_phase"], a["dosing_channel"])} · automático " +
@@ -44,9 +44,9 @@ class ControlScreen(private val ui: Components) {
         }
 
         section(root, "Acciones", when {
-            !state.signedIn -> "Inicia sesión en Ajustes para controlar"
+            !state.signedIn -> "Inicia sesión en Más para controlar"
             !state.canOperate -> "Tu rol (${state.roleTitle ?: "sin acceso"}) es de solo lectura"
-            else -> "El ESP32 aplica cada orden solo si sus protecciones lo permiten"
+            else -> "La torre aplica cada orden solo si sus protecciones lo permiten"
         })
         val actions = card(root)
         val enabled = state.signedIn && state.canOperate && state.sending == null
@@ -65,13 +65,13 @@ class ControlScreen(private val ui: Components) {
                 AlertDialog.Builder(context).setTitle("Duración del pulso")
                     .setItems(durations.map { "$it ms" }.toTypedArray()) { _, j ->
                         AlertDialog.Builder(context).setTitle("Confirmar pulso")
-                            .setMessage("Abrir ${channels[i].second} durante ${durations[j]} ms. El ESP32 lo rechaza si falta agua, la bomba no está circulando, hay otra dosis en curso, una falla o se llegó al límite diario.")
+                            .setMessage("Abrir ${channels[i].second} durante ${durations[j]} ms. La torre lo rechaza si falta agua, la bomba no está circulando, hay otra dosis en curso, una falla o se llegó al límite diario.")
                             .setPositiveButton("Enviar") { _, _ -> pulse(channels[i].first, durations[j]) }
                             .setNegativeButton("Cancelar", null).show()
                     }.setNegativeButton("Cancelar", null).show()
             }.setNegativeButton("Cancelar", null).show()
         }
-        state.sending?.let { actions.addView(text("Enviando: $it · esperando confirmación del ESP32…", 14, true, primary).apply { setPadding(0, dp(10), 0, 0) }) }
+        state.sending?.let { actions.addView(text("Enviando: $it · esperando confirmación de la torre…", 14, true, primary).apply { setPadding(0, dp(10), 0, 0) }) }
         state.lastResult?.let {
             actions.addView(text(it, 14, true, if (state.lastAccepted == true) primary else ink).apply {
                 setPadding(0, dp(10), 0, 0); accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -80,8 +80,8 @@ class ControlScreen(private val ui: Components) {
 
         val notes = card(root)
         disclosure(notes, "cómo funciona", expanded, expand) { detail ->
-            detail.addView(text("La app pide la orden al servidor, el servidor la entrega al ESP32 por MQTT y el ESP32 responde aceptada o rechazada con su estado. Si no responde en 30 s la orden queda «sin confirmar».", 14, tint = muted).apply { setPadding(dp(4), dp(10), dp(4), dp(2)) })
-            detail.addView(text("Encender la bomba no existe como orden: «reanudar» solo devuelve la decisión al ESP32, que la arranca si hay agua. Las fallas de dosificación se borran en el equipo después de revisarlo.", 14, tint = muted).apply { setPadding(dp(4), dp(6), dp(4), dp(2)) })
+            detail.addView(text("La app pide la orden al servidor, el servidor se la entrega a la torre y la torre contesta si la aceptó o la rechazó. Si no responde en 30 s la orden queda «sin confirmar».", 14, tint = muted).apply { setPadding(dp(4), dp(10), dp(4), dp(2)) })
+            detail.addView(text("Encender la bomba no existe como orden: «reanudar» solo devuelve la decisión a la torre, que la arranca si hay agua. Las fallas de dosificación se borran en el equipo después de revisarlo.", 14, tint = muted).apply { setPadding(dp(4), dp(6), dp(4), dp(2)) })
         }
         root.addView(button("Volver", back, false).apply {
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) }

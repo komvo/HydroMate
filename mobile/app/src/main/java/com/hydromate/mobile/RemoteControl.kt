@@ -50,14 +50,14 @@ object RemoteControl {
     /** Plain-language explanation of the ESP32 answer. */
     fun explain(outcome: CommandOutcome): String = when (outcome.status) {
         "accepted" -> when (outcome.reason) {
-            "STARTED" -> "El ESP32 abrió la válvula; la cierra solo al terminar el pulso."
+            "STARTED" -> "La torre abrió la válvula; la cierra solo al terminar el pulso."
             "LOW_LEVEL" -> "Aceptada, pero la bomba ya estaba detenida por nivel bajo."
-            else -> "El ESP32 aplicó la orden."
+            else -> "La torre aplicó la orden."
         }
-        "rejected" -> "El ESP32 la rechazó: " + reasonText(outcome.reason)
-        "expired" -> "Nadie la entregó a tiempo (bridge o red caídos). No se aplicó."
-        "unconfirmed" -> "Se envió, pero el ESP32 no respondió a tiempo. Revisa el estado reportado antes de repetirla."
-        else -> "Esperando respuesta del ESP32…"
+        "rejected" -> "La torre la rechazó: " + reasonText(outcome.reason)
+        "expired" -> "No llegó a la torre a tiempo, así que no se aplicó. Revisa que la torre tenga Wi-Fi."
+        "unconfirmed" -> "Se envió, pero la torre no respondió a tiempo. Revisa el estado reportado antes de repetirla."
+        else -> "Esperando respuesta de la torre…"
     }
 
     fun reasonText(reason: String?): String = when (reason) {
