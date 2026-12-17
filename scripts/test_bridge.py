@@ -82,6 +82,20 @@ class BridgeContractTest(unittest.TestCase):
                                                 expires_at=1030, seconds=60))
         self.assertIn(('POST', f"/api/internal/commands/{good['id']}/sent"), calls)
 
+    def test_light_command_is_relayed_only_with_a_known_mode(self):
+        import mqtt_bridge
+        good = dict(id='12345678-1234-1234-1234-123456789abd', device_id='hydromate-01', action='light',
+                    params=dict(mode='auto'), expires_at=1030)
+        bad = [dict(good, params=dict(mode='blink')), dict(good, params=dict(mode='on', gpio=4)), dict(good, params={})]
+        fake_request = lambda api, method, suffix, payload=None: (200, [good] + bad) if method == 'GET' else (200, {})
+        client = Mock()
+        client.publish.return_value = Mock(rc=mqtt_bridge.mqtt.MQTT_ERR_SUCCESS)
+        with patch('mqtt_bridge.request', fake_request):
+            mqtt_bridge.relay_commands(client, 'http://api:8080', clock=lambda: 1000)
+        client.publish.assert_called_once()
+        self.assertEqual(json.loads(client.publish.call_args.args[1]),
+                         dict(v='hm-control-1', id=good['id'], action='light', expires_at=1030, mode='auto'))
+
     def test_command_results_must_come_from_the_same_tower(self):
         import mqtt_bridge
         answer = dict(v='hm-control-1', id='12345678-1234-1234-1234-123456789abc', device_id='hydromate-01',

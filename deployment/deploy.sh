@@ -38,6 +38,8 @@ compose up -d --wait --wait-timeout 180 db api
 # Never migrate in image build or concurrent container startup.
 compose exec -T api php artisan migrate --force --no-interaction
 compose exec -T api php /usr/local/bin/hydromate-healthcheck.php
+# D87: scheduler after the migration (it reads the new tables). No healthcheck, so no --wait.
+compose up -d scheduler || echo 'Aviso: el scheduler no arrancó; las alertas de desconexión se revisan al abrir Alertas.' >&2
 # Public proxy before MQTT, so a broker problem never leaves the app without its routes.
 if [ "$taskPublic" = --public ]; then
     compose exec -T api php -r '$u=parse_url(getenv("APP_URL")); if (!$u || ($u["scheme"] ?? "") !== "https" || empty($u["host"]) || ($u["port"] ?? 443) !== 9443 || !empty($u["path"]) || isset($u["user"]) || isset($u["query"]) || isset($u["fragment"])) { fwrite(STDERR, "Set HYDROMATE_APP_URL to an HTTPS base on port 9443, without /api or credentials.\n"); exit(1); }'

@@ -9,7 +9,7 @@ class DeviceCommand extends Model
 {
     use HasUuids;
 
-    public const ACTIONS = ['pump_pause', 'pump_resume', 'dosing_auto', 'dose_pulse'];
+    public const ACTIONS = ['pump_pause', 'pump_resume', 'dosing_auto', 'dose_pulse', 'light'];
     public const LIFETIME_SECONDS = 30;
 
     protected $fillable = ['device_id', 'user_id', 'action', 'params', 'status', 'reason', 'result',

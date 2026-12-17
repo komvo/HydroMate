@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CropProfileController;
+use App\Http\Controllers\Api\PushTokenController;
+use App\Http\Controllers\Api\TowerCareController;
 use App\Http\Controllers\Api\DeviceCommandController;
 use App\Http\Controllers\Api\DeviceProvisioningController;
 use App\Http\Controllers\Api\MeasurementController;
@@ -39,6 +42,25 @@ Route::middleware(['auth:sanctum', CheckAbilities::class.':app'])->group(functio
     Route::post('/devices/{deviceId}/commands', [DeviceCommandController::class, 'store'])
         ->where('deviceId', '[A-Za-z0-9_-]{1,64}')->middleware('throttle:12,1');
     Route::get('/commands/{commandId}', [DeviceCommandController::class, 'show'])->whereUuid('commandId');
+
+    // D87: lamp state, limits, alerts, crop profiles, estimated energy and push tokens.
+    Route::prefix('/devices/{deviceId}')->where(['deviceId' => '[A-Za-z0-9_-]{1,64}'])->group(function () {
+        Route::get('/lights', [DeviceCommandController::class, 'lights']);
+        Route::get('/limits', [TowerCareController::class, 'limits']);
+        Route::put('/limits', [TowerCareController::class, 'updateLimits'])->middleware('throttle:30,1');
+        Route::post('/crop-profile', [TowerCareController::class, 'activateProfile'])->middleware('throttle:30,1');
+        Route::get('/alerts', [TowerCareController::class, 'alerts']);
+        Route::get('/energy', [TowerCareController::class, 'energy']);
+    });
+    Route::get('/crop-profiles', [CropProfileController::class, 'index']);
+    Route::middleware('throttle:30,1')->group(function () {
+        Route::post('/crop-profiles', [CropProfileController::class, 'store']);
+        Route::put('/crop-profiles/{id}', [CropProfileController::class, 'update'])->whereNumber('id');
+        Route::delete('/crop-profiles/{id}', [CropProfileController::class, 'destroy'])->whereNumber('id');
+        Route::post('/crop-profiles/{id}/clone', [CropProfileController::class, 'clone'])->whereNumber('id');
+        Route::post('/push-tokens', [PushTokenController::class, 'store']);
+        Route::delete('/push-tokens', [PushTokenController::class, 'destroy']);
+    });
 });
 
 // Bridge routes: shared service token, never a user token. Also blocked by the public proxy.

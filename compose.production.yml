@@ -63,7 +63,7 @@ services:
     restart: unless-stopped
     init: true
     stop_signal: SIGTERM
-    environment:
+    environment: &api_environment
       APP_NAME: HydroMate
       APP_ENV: production
       APP_DEBUG: "false"
@@ -84,6 +84,8 @@ services:
       # H-12: service secret shared only with the bridge; the app uses per-user tokens.
       HYDROMATE_BRIDGE_TOKEN: ${HYDROMATE_BRIDGE_TOKEN:?Set the private bridge API token}
       HYDROMATE_TOKEN_DAYS: ${HYDROMATE_TOKEN_DAYS:-30}
+      # D87: Firebase service account (base64 JSON) for push alerts; empty = no push, alerts stay in the app.
+      HYDROMATE_FCM_SERVICE_ACCOUNT_B64: ${HYDROMATE_FCM_SERVICE_ACCOUNT_B64:-}
     ports:
       - "127.0.0.1:8081:8080"
     volumes:
@@ -91,6 +93,24 @@ services:
     networks: [application, database]
     depends_on:
       db:
+        condition: service_healthy
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+
+  # D87: Laravel scheduler (offline-tower alerts every minute). Same image and settings as api.
+  scheduler:
+    image: hydromate-api:${HYDROMATE_IMAGE_TAG:-production}
+    restart: unless-stopped
+    init: true
+    command: ["php", "artisan", "schedule:work"]
+    environment: *api_environment
+    healthcheck:
+      disable: true
+    volumes:
+      - api_storage:/var/www/html/storage
+    networks: [application, database]
+    depends_on:
+      api:
         condition: service_healthy
     security_opt: ["no-new-privileges:true"]
     logging: *logging

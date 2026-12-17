@@ -4,6 +4,7 @@ use App\Models\Device;
 use App\Models\User;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Str;
 
 Artisan::command('inspire', function () {
@@ -84,7 +85,16 @@ Artisan::command('hydromate:logout-all {email}', function () {
         $this->error('Usuario inexistente.');
         return 1;
     }
+    \App\Models\PushToken::where('user_id', $user->id)->delete();
     $count = $user->tokens()->delete();
     $this->info("Se cerraron {$count} sesiones de {$user->email}.");
     return 0;
 })->purpose('Revoke every app token of a user (lost phone)');
+
+// D87: towers that stopped reporting get an "offline" alert (and a push); it closes when they come back.
+Artisan::command('hydromate:check-offline', function () {
+    $opened = app(\App\Services\AlertEvaluator::class)->checkOffline();
+    $this->info("Alertas de desconexión nuevas: {$opened}");
+    return 0;
+})->purpose('Open or close the offline alert of every registered tower');
+Schedule::command('hydromate:check-offline')->everyMinute()->withoutOverlapping();

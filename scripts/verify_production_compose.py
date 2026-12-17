@@ -26,7 +26,9 @@ def main():
                              'config', '--format', 'json'], env=env, capture_output=True, text=True, check=True)
     config = json.loads(result.stdout)
     assert config['name'] == 'hydromate'
-    assert set(config['services']) == {'api', 'db', 'mosquitto', 'bridge', 'https'}
+    assert set(config['services']) == {'api', 'scheduler', 'db', 'mosquitto', 'bridge', 'https'}
+    assert config['services']['scheduler']['command'] == ['php', 'artisan', 'schedule:work']
+    assert config['services']['scheduler']['environment']['DB_HOST'] == 'db'
     assert config['networks']['database']['internal'] is True
     assert set(config['services']['db']['networks']) == {'database'}
     assert not config['services']['db'].get('ports')

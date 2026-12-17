@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreMeasurementRequest;
 use App\Models\Measurement;
+use App\Services\AlertEvaluator;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -28,6 +30,13 @@ class MeasurementController extends Controller
                 'status' => 'error',
                 'message' => 'Medicion duplicada',
             ], 409);
+        }
+
+        // D87: alerts never block storing the sample the bridge is waiting to acknowledge.
+        try {
+            app(AlertEvaluator::class)->evaluate($measurement);
+        } catch (\Throwable $error) {
+            Log::error('alert_evaluation_failed', ['measurement' => $measurement->id, 'error' => $error->getMessage()]);
         }
 
         return response()->json([

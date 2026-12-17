@@ -25,8 +25,10 @@ class DeviceCommandController extends Controller
             'enabled' => ['prohibited_unless:action,dosing_auto', 'required_if:action,dosing_auto', 'boolean:strict'],
             'channel' => ['prohibited_unless:action,dose_pulse', 'required_if:action,dose_pulse', 'string', Rule::in(['A', 'B', 'UP', 'DOWN'])],
             'ms' => ['prohibited_unless:action,dose_pulse', 'required_if:action,dose_pulse', 'integer', 'between:100,5000'],
+            // D87: lamp override (firmware 17/12): on, off or back to automatic by the BH1750.
+            'mode' => ['prohibited_unless:action,light', 'required_if:action,light', 'string', Rule::in(['on', 'off', 'auto'])],
         ]);
-        $unknown = array_diff(array_keys($request->all()), ['action', 'seconds', 'enabled', 'channel', 'ms']);
+        $unknown = array_diff(array_keys($request->all()), ['action', 'seconds', 'enabled', 'channel', 'ms', 'mode']);
         if ($unknown !== []) {
             return response()->json(['message' => 'Parámetros no admitidos: '.implode(', ', $unknown)], 422);
         }
@@ -55,6 +57,22 @@ class DeviceCommandController extends Controller
         }
         Gate::authorize('device.view', $command->device_id);
         return response()->json($command->toApi())->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * D87: last lamp state the tower confirmed. Telemetry does not carry it; every hm-control-1
+     * answer from firmware 17/12 on does, so the newest answered command is the truth.
+     */
+    public function lights(string $deviceId): JsonResponse
+    {
+        Gate::authorize('device.view', $deviceId);
+        $last = DeviceCommand::where('device_id', $deviceId)->whereNotNull('answered_at')
+            ->whereNotNull('result->light_mode')->latest('answered_at')->first();
+        return response()->json($last ? ['device_id' => $deviceId, 'light' => $last->result['light'] ?? null,
+            'light_on' => $last->result['light_on'] ?? null, 'light_mode' => $last->result['light_mode'] ?? null,
+            'confirmed_at' => $last->answered_at, 'command_id' => $last->id, 'action' => $last->action]
+            : ['device_id' => $deviceId, 'light' => null, 'light_on' => null, 'light_mode' => null, 'confirmed_at' => null])
+            ->header('Cache-Control', 'no-store');
     }
 
     /** Bridge: commands waiting to be published. */
@@ -90,6 +108,9 @@ class DeviceCommandController extends Controller
             'dosing_channel' => ['nullable', 'in:NONE,A,B,PH_UP,PH_DOWN'],
             'dosing_auto' => ['nullable', 'boolean:strict'],
             'dosing_fault' => ['nullable', 'in:NONE,INTERRUPTED_AT_BOOT,STORAGE,NO_RESPONSE_PH,NO_RESPONSE_TDS,WRONG_DIRECTION'],
+            'light' => ['nullable', 'in:DARK,BRIGHT,DAY,NIGHT,NO_CLOCK,FORCED_ON,FORCED_OFF'],
+            'light_on' => ['nullable', 'boolean:strict'],
+            'light_mode' => ['nullable', 'in:AUTO,ON,OFF'],
         ]);
         $command = DeviceCommand::find($commandId);
         if (! $command || $data['id'] !== $commandId || $data['device_id'] !== $command->device_id) {
@@ -100,7 +121,8 @@ class DeviceCommandController extends Controller
         }
         // Stored even after expiry: the device's answer is the truth about what happened.
         $command->update(['status' => $data['status'], 'reason' => $data['reason'], 'answered_at' => now(),
-            'result' => array_intersect_key($data, array_flip(['pump', 'dosing_phase', 'dosing_channel', 'dosing_auto', 'dosing_fault']))]);
+            'result' => array_intersect_key($data, array_flip(['pump', 'dosing_phase', 'dosing_channel', 'dosing_auto', 'dosing_fault',
+                'light', 'light_on', 'light_mode']))]);
         return response()->json(['updated' => 1]);
     }
 }

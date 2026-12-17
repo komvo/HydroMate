@@ -48,6 +48,8 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
+        // D87: this phone stops receiving alerts of the account.
+        \App\Models\PushToken::where('access_token_id', $request->user()->currentAccessToken()->id)->delete();
         $request->user()->currentAccessToken()->delete();
         return response()->json(['status' => 'ok']);
     }

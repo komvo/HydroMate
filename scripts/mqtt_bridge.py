@@ -116,7 +116,7 @@ def relay_sample_requests(client, api, sent, clock=time.monotonic):
 UUID = r'[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'
 # hm-control-1 (D83): closed vocabulary; any other key or action is dropped, never published.
 COMMAND_FIELDS = {'pump_pause': {'seconds'}, 'pump_resume': set(), 'dosing_auto': {'enabled'},
-                  'dose_pulse': {'channel', 'ms'}}
+                  'dose_pulse': {'channel', 'ms'}, 'light': {'mode'}}  # light: firmware 17/12 (D87)
 
 
 def relay_commands(client, api, clock=time.time):
@@ -137,6 +137,8 @@ def relay_commands(client, api, clock=time.time):
         if not isinstance(identity, str) or not re.fullmatch(UUID, identity) or action not in COMMAND_FIELDS:
             continue
         if not isinstance(params, dict) or set(params) != COMMAND_FIELDS[action]:
+            continue
+        if action == 'light' and params.get('mode') not in ('on', 'off', 'auto'):
             continue
         if type(expires) is not int or not 0 < expires - now <= 35:
             continue
