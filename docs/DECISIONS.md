@@ -1205,3 +1205,64 @@ Mosquitto). Ahora:
   - El anuncio fallaba (`http=-2`): en el core 3.x `setTimeout()` es en milisegundos (6 = 6 ms) y
     dos sesiones TLS (MQTT + HTTPS) no caben juntas. El anuncio va antes que MQTT y, si falta memoria,
     pausa MQTT un momento. Verificado: anuncio → usuario MQTT propio (~10 s) → lecturas guardadas.
+
+## D87 — Entrega 1.0.0: luces, límites, alertas, push y perfiles de cultivo (17/12/2026)
+
+Cierre del alcance para la entrega final. Todo es aditivo: una migración que solo crea tablas
+(`2026_12_17_000001`), rutas nuevas y la API anterior sin cambios.
+
+- **Luces:**
+  - `{"action":"light","mode":"on|off|auto"}` por `POST /api/devices/{id}/commands` (owner u operator).
+  - El bridge lo acepta en su vocabulario cerrado.
+  - La respuesta de la torre guarda `light`, `light_on` y `light_mode` en el resultado del comando.
+  - `GET /devices/{id}/lights` devuelve el último estado **confirmado**. La telemetría periódica no trae las luces, así que la app muestra ese estado con su hora y no lo inventa.
+- **Límites por torre** (`device_limits`):
+  - Rangos de pH, TDS, temperatura del agua y luz (lux, solo se juzga de 8 a 18 h, hora de Ciudad de México), más los minutos para el aviso sin conexión (10 por omisión).
+  - Sin fila guardada se usan los rangos de lechuga.
+  - Editan owner u operator.
+- **Alertas** (`alerts`):
+  - Las evalúa `AlertEvaluator` al guardar cada muestra real, con estos tipos:
+    - fuera de rango;
+    - sensor `invalid`;
+    - `BLOCKED_LOW_LEVEL` o `water_present` inválido;
+    - `dosing_fault` distinto de `NONE`.
+  - Hay una alerta abierta por tipo y variable, y se cierra sola cuando el valor vuelve.
+  - Si se reabre antes de 10 min no se vuelve a notificar.
+  - Se ignoran las muestras de prueba, las sintéticas y las captadas hace más de 15 min (cola atrasada).
+  - Si algo falla al evaluar, la muestra se guarda igual.
+- **Sin conexión:**
+  - El servicio nuevo `scheduler` (`schedule:work`) corre `hydromate:check-offline` cada minuto.
+  - Abre la alerta cuando la torre lleva más de N minutos sin reportar y la cierra con la siguiente muestra.
+- **Push (FCM HTTP v1):**
+  - Hay registro y baja de token por usuario y por sesión, y cerrar sesión borra los tokens de esa sesión.
+  - La cuenta de servicio viaja en base64 en `HYDROMATE_FCM_SERVICE_ACCOUNT_B64`, en el `.env` de la VPS y nunca en el repositorio.
+  - Los tokens inválidos se borran solos.
+  - La app aplica el plugin de Google Services solo si existe `app/google-services.json` (ignorado por git).
+  - Sin esa configuración, las alertas se ven en la app y la pantalla dice que el teléfono no recibe push.
+  - Pasos: `PUSH_FIREBASE.md`.
+- **Perfiles de cultivo** (`crop_profiles`):
+  - Tres perfiles base con fuente (lechuga, albahaca, fresa).
+  - Se pueden crear, editar, duplicar, borrar y publicar.
+  - Un perfil público ajeno solo se clona, y la copia es privada.
+  - Activar un perfil copia sus rangos a los límites de la torre.
+  - **No cambia la dosificación:** el firmware sigue con pH 6.0 y TDS 700 ppm (D80), y la app lo dice junto al perfil.
+- **Modo automático/manual (app):**
+  - «Pasar a manual» apaga la dosificación automática.
+  - «Volver a automático» reanuda la bomba, la dosificación y las luces en automático.
+  - La app recuerda siempre que las protecciones de nivel siguen activas.
+- **Energía estimada:**
+  - Se calcula el tiempo de bomba `RUNNING` integrado entre muestras con huecos de hasta 120 s, por 25 W.
+  - Se marca «estimado».
+  - Las luces no se estiman porque la telemetría no trae su estado.
+- **Calibración:**
+  - La app muestra `ph_calibration` y `tds_calibration` y explica cómo calibrar en la torre (`CALIBRACION.md`).
+  - No hay calibración remota porque el firmware no la tiene.
+- **App 1.0.0** (versionCode 10):
+  - APK release firmado con una llave fuera del repositorio (`~/.hydromate/`).
+  - Pantalla nueva de Alertas, aviso de alertas en Inicio y notificaciones en «Más».
+  - Revisión heurística y de accesibilidad en `UX_ANALYSIS.md`.
+
+Límites conocidos:
+- El push no se ha probado de punta a punta mientras no exista el proyecto de Firebase.
+- El estado de las luces depende de que la torre conteste la orden.
+- El servicio `scheduler` es nuevo en el compose de producción.

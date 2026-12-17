@@ -1,6 +1,36 @@
 # Estado actual de HydroMate
 
-## Al 14/12/2026 (lo más reciente; las secciones de abajo son historia fechada)
+## Al 17/12/2026 — entrega 1.0.0 (D87, rama `entrega-final-1.0`, pendiente de llevar a `main`)
+
+**Hecho y probado:**
+- Luces con orden `light` (on/off/auto), con el último estado confirmado y su hora en Control.
+- Límites por torre y alertas: fuera de rango, sensor inválido, nivel bajo, falla de dosificación y sin conexión.
+- Servicio `scheduler` en el compose para el aviso sin conexión.
+- Perfiles de cultivo:
+  - 3 base con fuente (lechuga, albahaca, fresa).
+  - Crear, editar, duplicar, clonar públicos y activar.
+- Modo automático/manual con la nota de las protecciones.
+- Energía estimada de la bomba.
+- Estado de calibración en Control.
+- App **1.0.0** (versionCode 10) con APK release firmado.
+- Pruebas:
+  - PHPUnit, puente MQTT y JVM de Android en verde.
+  - `lintDebug` sin errores.
+  - `assembleRelease` firmado.
+
+**Hecho sin probar de punta a punta:**
+- Push FCM. El servidor y la app están listos y hay una prueba con FCM simulado.
+- Falta crear el proyecto de Firebase y poner sus dos archivos fuera del repositorio (`PUSH_FIREBASE.md`).
+- Mientras tanto, las alertas se ven en la app y en Inicio.
+
+**Necesita firmware o la torre:**
+- La telemetría periódica no trae el estado de las luces, así que no se estima su consumo.
+- La calibración solo se hace por serie en la torre: pH y TDS siguen en `default` desde el 14/12.
+- Faltan capturas y recorrido con TalkBack en el teléfono real. Las capturas actuales son del emulador.
+
+---
+
+## Al 14/12/2026
 
 **En producción** (`https://hydromate-kevin.duckdns.org:9443`, `/api/version` = commit vivo; la
 VPS se actualiza sola desde `main` cada 2 min):

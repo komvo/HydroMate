@@ -1,5 +1,34 @@
 # Incremento vigente: API pública — 2026-10-14
 
+## Luces, límites, alertas, perfiles, consumo y push (D87) — 17/12/2026
+
+Todas con token de usuario (`Authorization: Bearer`). Sin acceso a la torre: 404. Rol insuficiente: 403.
+
+| Método y ruta | Quién | Cuerpo / respuesta |
+|---|---|---|
+| `POST /api/devices/{id}/commands` | owner u operator | Nueva acción `{"action":"light","mode":"on\|off\|auto"}` (firmware 17/12). `mode` con otra acción → 422. La respuesta del ESP32 guarda además `light`, `light_on`, `light_mode` en `result`. |
+| `GET /api/devices/{id}/lights` | rol en la torre | Último estado confirmado: `{light, light_on, light_mode, confirmed_at, command_id}`; todo `null` si nunca respondió una orden con luces. La telemetría periódica no trae las luces. |
+| `GET /api/devices/{id}/limits` | rol en la torre | `ph_min/max`, `tds_min/max`, `water_temp_min/max`, `light_min/max` (lux, opcional), `offline_minutes`, `is_default`, `crop_profile {id,name}`, `light_check_hours` [8,18]. Sin guardar: predeterminados (lechuga, 10 min). |
+| `PUT /api/devices/{id}/limits` | owner u operator | Los mismos campos; máximo > mínimo; `light_min`/`light_max` presentes (pueden ser `null`). Quita el perfil activo. |
+| `POST /api/devices/{id}/crop-profile` | owner u operator | `{profile_id}` (base, propio o público) → copia sus rangos a los límites; `firmware_targets_unchanged: true`. |
+| `GET /api/devices/{id}/alerts?status=open\|closed\|all&limit=1–200` | rol en la torre | `{open_count, alerts[]}`; cada alerta: `id, type, variable, value, limit_min, limit_max, detail, status, title, message, opened_at, closed_at, notified`. Revisa la desconexión antes de responder. |
+| `GET /api/devices/{id}/energy?days=1–31` | rol en la torre | `estimated: true`, `pump_watts: 25`, `days[] {date, pump_minutes, pump_wh}`, `total_wh`. Luces sin estimar (no hay estado en telemetría). |
+| `GET /api/crop-profiles` | usuario | Base (`kind: base`), propios (`mine`) y públicos de otros (`public`, con `author`). |
+| `POST /api/crop-profiles` · `PUT/DELETE /api/crop-profiles/{id}` | usuario (PUT/DELETE solo el autor; base o ajeno → 403) | `name, crop, notes, source, ph_*, tds_*, water_temp_*, dli_min/max, light_hours, is_public`. |
+| `POST /api/crop-profiles/{id}/clone` | usuario | Copia privada (`cloned_from_id`); el original no cambia. `name` opcional. |
+| `POST /api/push-tokens` · `DELETE /api/push-tokens?token=` | usuario | Registra/borra el token FCM del teléfono; `server_push_enabled` dice si el servidor tiene Firebase. Cerrar sesión borra el token de esa sesión. |
+
+**Alertas** (`AlertEvaluator`, al guardar cada medición real v2/v3 de hace < 15 min): `out_of_range`
+(pH, TDS, temperatura del agua; luz solo de 8 a 18 h locales), `sensor_invalid` (origen `invalid`),
+`low_level` (bomba `BLOCKED_LOW_LEVEL`; `CYCLE_OFF` es normal), `dosing_fault` (falla ≠ `NONE`) y
+`offline` (tarea `hydromate:check-offline` cada minuto, servicio `scheduler`). Una abierta por
+torre/tipo/variable; se cierra sola al normalizarse; si vuelve en < 10 min se reabre sin otro push.
+Datos de prueba (`test-*`, `synthetic_test`), simulados y la cola reenviada no generan alertas.
+
+**Push**: al abrir una alerta se envía FCM HTTP v1 a los teléfonos de todos los miembros de la torre
+(título «{torre}: {tipo}»). Sin `HYDROMATE_FCM_SERVICE_ACCOUNT_B64` no se envía nada y la alerta queda
+`notified: false`. Pruebas: `tests/Feature/TowerCareTest.php`.
+
 ## Control remoto hm-control-1 (H-13, D83) — 11/11/2026
 
 | Ruta | Quién | Notas |

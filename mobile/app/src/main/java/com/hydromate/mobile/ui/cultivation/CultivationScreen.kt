@@ -108,11 +108,14 @@ class CultivationScreen(private val ui: Components) {
     }
 
     private fun rangeLine(parent: LinearLayout, label: String, value: String) = with(ui) {
-        val line = row().apply { setPadding(0, dp(4), 0, dp(4)); isFocusable = true; contentDescription = "$label: $value" }
+        val stacked = largeText
+        val line = (if (stacked) column() else row()).apply { setPadding(0, dp(4), 0, dp(4)); isFocusable = true; contentDescription = "$label: $value" }
         line.addView(text(label, 15, tint = muted).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO },
-            LinearLayout.LayoutParams(0, -2, 1f))
-        line.addView(text(value, 15, true).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; textAlignment = View.TEXT_ALIGNMENT_VIEW_END },
-            LinearLayout.LayoutParams(0, -2, 1f))
+            if (stacked) LinearLayout.LayoutParams(-1, -2) else LinearLayout.LayoutParams(0, -2, 1f))
+        line.addView(text(value, 15, true).apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            if (!stacked) textAlignment = View.TEXT_ALIGNMENT_VIEW_END
+        }, if (stacked) LinearLayout.LayoutParams(-1, -2) else LinearLayout.LayoutParams(0, -2, 1f))
         parent.addView(line)
     }
 

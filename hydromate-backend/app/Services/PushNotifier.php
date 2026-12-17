@@ -68,6 +68,25 @@ class PushNotifier
         return $delivered;
     }
 
+    /** Test message to every phone of one account (artisan hydromate:push-test). Returns [sent, failed]. */
+    public function test(\App\Models\User $user): array
+    {
+        $account = $this->account();
+        if (! $account) {
+            throw new \RuntimeException('Falta HYDROMATE_FCM_SERVICE_ACCOUNT_B64 en el .env del servidor.');
+        }
+        $access = $this->accessToken($account);
+        $sent = $failed = 0;
+        foreach (PushToken::where('user_id', $user->id)->pluck('token') as $token) {
+            $response = Http::withToken($access)->timeout(5)
+                ->post("https://fcm.googleapis.com/v1/projects/{$account['project_id']}/messages:send", ['message' => [
+                    'token' => $token, 'notification' => ['title' => 'HydroMate: prueba', 'body' => 'Las notificaciones de alertas llegan a este teléfono.'],
+                    'android' => ['notification' => ['channel_id' => 'alerts']]]]);
+            $response->successful() ? $sent++ : $failed++;
+        }
+        return [$sent, $failed];
+    }
+
     /** OAuth2 access token from a JWT signed with the service account key (RS256), cached ~50 min. */
     private function accessToken(array $account): string
     {

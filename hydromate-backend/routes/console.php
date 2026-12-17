@@ -98,3 +98,15 @@ Artisan::command('hydromate:check-offline', function () {
     return 0;
 })->purpose('Open or close the offline alert of every registered tower');
 Schedule::command('hydromate:check-offline')->everyMinute()->withoutOverlapping();
+
+// D87: checks Firebase end to end with the phones registered by one account.
+Artisan::command('hydromate:push-test {email}', function () {
+    $user = User::where('email', strtolower((string) $this->argument('email')))->first();
+    if (! $user) {
+        $this->error('Usuario inexistente.');
+        return 1;
+    }
+    [$sent, $failed] = app(\App\Services\PushNotifier::class)->test($user);
+    $this->info("Enviadas: {$sent}. Fallidas: {$failed}.".($sent + $failed === 0 ? ' Ese usuario no tiene teléfonos registrados (Más › Notificaciones).' : ''));
+    return $failed > 0 && $sent === 0 ? 1 : 0;
+})->purpose('Send a test push to every phone of an account');

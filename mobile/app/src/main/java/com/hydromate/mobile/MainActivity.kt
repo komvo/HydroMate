@@ -29,7 +29,10 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 
 class MainActivity : Activity() {
-    companion object { private const val PUSH_PERMISSION = 7301 }
+    companion object {
+        private const val PUSH_PERMISSION = 7301
+        private const val NO_TOWER = "Tu cuenta todavía no tiene torres. Agrega la tuya en «Más › Agregar torre»."
+    }
     private val executor = Executors.newFixedThreadPool(2)
     private var pending: Future<*>? = null
     private val repository = TelemetryRepository()
@@ -423,6 +426,7 @@ class MainActivity : Activity() {
     private fun <T> care(key: String, work: (server: String, device: String, token: String, production: Boolean) -> T, done: (T) -> Unit) {
         val session = auth.load(config.environment, config.server) ?: return
         if (scenario > 0 || key in careLoading) return
+        if (session.towers.isEmpty()) { careErrors[key] = NO_TOWER; return }
         if (careDevice != requestIdentity()) { clearCare(); careDevice = requestIdentity() }
         val identity = requestIdentity(); val server = config.server; val device = config.device
         val production = config.environment == ConnectionEnvironment.PRODUCTION
