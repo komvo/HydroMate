@@ -17,7 +17,8 @@ import java.time.Instant
 class DashboardScreen(private val ui: Components) {
     fun render(root: LinearLayout, state: ReadingState, name: String, ageMinutes: Int,
                refresh: () -> Unit, settings: () -> Unit,
-               cultivation: () -> Unit, equipment: () -> Unit, history: (Metric) -> Unit = {}) = with(ui) {
+               cultivation: () -> Unit, equipment: () -> Unit, history: (Metric) -> Unit = {},
+               profileName: String? = null, openAlerts: Int? = null, alerts: () -> Unit = {}) = with(ui) {
         val heading = row().apply { setPadding(0, dp(8), 0, dp(2)) }
         val identity = column()
         // The brand logo replaces the typed name; its glyphs are outlines, so it never reflows.
@@ -40,13 +41,13 @@ class DashboardScreen(private val ui: Components) {
         val copy = column()
         copy.addView(text(name, if (largeText) 17 else 20, true))
         if (!largeText) copy.addView(text("Tu espacio para crecer", 14, true, primary))
-        copy.addView(badge(if (largeText) "Sin perfil" else "Sin perfil de cultivo", fill = color(R.color.lime)))
+        copy.addView(badge(profileName ?: if (largeText) "Sin perfil" else "Sin perfil de cultivo", fill = color(R.color.lime)))
         copy.addView(text("Ver cultivo ›", 13, true, primary).apply { setPadding(dp(2), dp(6), 0, 0) })
         heroRow.addView(copy, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(10) })
         hero.addView(heroRow)
         hero.isClickable = true; hero.isFocusable = true
         pressable(hero)
-        hero.contentDescription = "$name. Sin perfil de cultivo. Emblema decorativo sin estado físico. Abrir Cultivo."
+        hero.contentDescription = "$name. ${profileName?.let { "Perfil $it" } ?: "Sin perfil de cultivo"}. Abrir Cultivo."
         hero.setOnClickListener { cultivation() }
 
         val readings = (state as? ReadingState.Ready)?.values.orEmpty()
@@ -88,8 +89,18 @@ class DashboardScreen(private val ui: Components) {
         status.addView(statusLine)
         if (hasActions) actions(status, button("Reintentar", refresh), button("Conexión", settings, false))
 
+        // D87: open alerts are part of the system status, so they sit right under it.
+        if (openAlerts != null && openAlerts > 0) {
+            val banner = surface(color(R.color.warning_soft), 26)
+            banner.setPadding(dp(16), dp(10), dp(16), dp(10))
+            root.addView(banner, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+            banner.addView(text(if (openAlerts == 1) "1 alerta abierta" else "$openAlerts alertas abiertas", 16, true, color(R.color.warning)).apply {
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE })
+            banner.addView(button("Ver alertas", alerts, false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        }
+
         // One context note instead of repeating "no range" in every instrument.
-        section(root, "Lecturas", "Sin rangos de cultivo: los valores no se califican. Toca una lectura para ver su historial.")
+        section(root, "Lecturas", (if (profileName != null) "Las alertas usan los rangos de $profileName." else "Las alertas usan los rangos de Cultivo.") + " Toca una lectura para ver su historial.")
         val metrics = listOf(Metric.PH, Metric.TEMPERATURE, Metric.TDS, Metric.LIGHT) +
             if (latest?.ecUsCm != null) listOf(Metric.EC) else emptyList()
         metrics.chunked(if (twoColumns) 2 else 1).forEach { group ->
@@ -152,9 +163,11 @@ class DashboardScreen(private val ui: Components) {
             help("Qué mide cada sensor", Metric.entries.filter { it != Metric.EC || latest?.ecUsCm != null }
                 .joinToString("\n\n") { "${it.title}: ${it.about}" } +
                 "\n\nAgua: un flotador indica si hay agua en el depósito (lecturas v2 o superiores); los registros v1 muestran un porcentaje relativo." +
-                "\n\nHydroMate todavía no tiene rangos por cultivo, así que muestra los valores sin calificarlos.")
+                "\n\nLos rangos de cada variable se ven y se cambian en Cultivo; si una lectura sale de ellos, aparece una alerta.")
         }
         section(root, "Equipo y control")
-        listRow(group(root), GlassSymbol.CONTROL, "Ver equipo y control", "Integración pendiente", equipment)
+        val equipmentGroup = group(root)
+        listRow(equipmentGroup, GlassSymbol.CONTROL, "Equipo y control", "Bomba, luces, dosificación y modo", equipment)
+        listRow(equipmentGroup, GlassSymbol.CHEMISTRY, "Alertas", when (openAlerts) { null -> "Rangos, sensores, nivel y conexión"; 0 -> "Sin alertas abiertas"; 1 -> "1 abierta"; else -> "$openAlerts abiertas" }, alerts)
     }
 }

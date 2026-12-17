@@ -10,12 +10,14 @@ import java.net.SocketTimeoutException
 import java.time.Duration
 import java.time.Instant
 
-enum class Destination(val title: String, val icon: GlassSymbol) {
+enum class Destination(val title: String, val icon: GlassSymbol, val inNavigation: Boolean = true) {
     HOME("Inicio", GlassSymbol.HOME),
     HISTORY("Historial", GlassSymbol.HISTORY),
     CULTIVATION("Cultivo", GlassSymbol.CULTIVATION),
     CONTROL("Control", GlassSymbol.CONTROL),
-    SETTINGS("Más", GlassSymbol.SETTINGS)
+    SETTINGS("Más", GlassSymbol.SETTINGS),
+    // D87: opened from Inicio, Control or a notification; not a tab of its own.
+    ALERTS("Alertas", GlassSymbol.CONTROL, false)
 }
 
 enum class FailureKind(val title: String, val explanation: String) {

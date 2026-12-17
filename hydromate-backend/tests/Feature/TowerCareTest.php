@@ -229,7 +229,7 @@ class TowerCareTest extends TestCase
         $this->store($this->sample(['ph' => 8.1])); // same alert: no second push
         Http::assertSentCount(3); // 1 OAuth + 2 member phones
         Http::assertSent(fn ($r) => str_contains($r->url(), 'projects/hydromate-test/messages:send')
-            && $r['message']['notification']['title'] === 'Torre cocina: PH fuera de rango'
+            && $r['message']['notification']['title'] === 'Torre cocina: pH fuera de rango'
             && $r['message']['data']['type'] === 'out_of_range' && $r['message']['android']['notification']['channel_id'] === 'alerts');
         $this->assertNotNull(Alert::first()->notified_at);
         $this->assertSame(2, PushToken::count());

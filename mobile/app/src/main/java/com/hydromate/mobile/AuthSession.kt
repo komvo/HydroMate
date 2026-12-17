@@ -107,10 +107,23 @@ object AuthApi {
     }
 
     internal fun call(base: String, path: String, method: String, token: String?, body: String?, production: Boolean): Pair<Int, JSONObject> {
+        val (status, text) = raw(base, path, method, token, body, production)
+        return status to (runCatching { JSONObject(text) }.getOrDefault(JSONObject()))
+    }
+
+    /** D87: GET of an endpoint that answers a JSON array (crop profiles). */
+    internal fun callArray(base: String, path: String, token: String?, production: Boolean): Pair<Int, JSONArray> {
+        val (status, text) = raw(base, path, "GET", token, null, production)
+        return status to (runCatching { JSONArray(text) }.getOrDefault(JSONArray()))
+    }
+
+    private fun raw(base: String, target: String, method: String, token: String?, body: String?, production: Boolean): Pair<Int, String> {
         val root = URI(base.trim().trimEnd('/'))
         require(root.scheme in listOf("http", "https") && !root.host.isNullOrBlank()) { "Dirección del servidor inválida." }
         require(!production || root.scheme == "https") { "Producción requiere HTTPS." }
-        val connection = URI(root.scheme, null, root.host, root.port, path, null, null).toURL().openConnection() as HttpURLConnection
+        val path = target.substringBefore('?')
+        val query = target.substringAfter('?', "").ifEmpty { null }
+        val connection = URI(root.scheme, null, root.host, root.port, path, query, null).toURL().openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 8000; connection.readTimeout = 8000
             connection.instanceFollowRedirects = false; connection.useCaches = false
@@ -136,7 +149,7 @@ object AuthApi {
                 }
                 out.toString()
             }.orEmpty()
-            return status to (runCatching { JSONObject(text) }.getOrDefault(JSONObject()))
+            return status to text
         } finally { connection.disconnect() }
     }
 }

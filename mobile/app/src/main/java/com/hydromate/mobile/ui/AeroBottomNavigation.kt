@@ -23,8 +23,8 @@ class AeroBottomNavigation(private val ui: Components) : LinearLayout(ui.context
     }
     fun show(destination: Destination, navigate: (Destination) -> Unit) {
         removeAllViews()
-        Destination.entries.forEach { item ->
-            val selected = destination == item
+        Destination.entries.filter { it.inNavigation }.forEach { item ->
+            val selected = destination == item || (destination == Destination.ALERTS && item == Destination.HOME)
             val tab = ui.column().apply {
                 gravity = Gravity.CENTER; minimumHeight = ui.dp(58)
                 setPadding(0, ui.dp(5), 0, ui.dp(4))

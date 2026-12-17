@@ -77,8 +77,14 @@ class VisualCheckActivity : Activity() {
                 PreviewSupport.referenceAge(scenario, 0), { render() }, settings,
                 { move(Destination.CULTIVATION) }, { move(Destination.CONTROL) }, { metric = it; move(Destination.HISTORY) })
             Destination.HISTORY -> HistoryScreen(ui).render(body, state, metric, { metric = it; render() }, { render() }, settings)
-            Destination.CULTIVATION -> CultivationScreen(ui).render(body)
-            Destination.CONTROL -> ControlScreen(ui).render(body, { move(Destination.HOME) }, expanded, { expanded = it })
+            Destination.CULTIVATION -> CultivationScreen(ui).render(body, com.hydromate.mobile.ui.cultivation.CultivationState(true, true,
+                "Torre de demostración", Demo.limits, Demo.profiles))
+            Destination.CONTROL -> ControlScreen(ui).render(body, { move(Destination.HOME) }, expanded, { expanded = it },
+                com.hydromate.mobile.ui.control.ControlState(true, true, "propietario", Demo.actuators, java.time.Instant.now().minusSeconds(40),
+                    lights = Demo.lights, energy = Demo.energy, openAlerts = 2))
+            Destination.ALERTS -> com.hydromate.mobile.ui.alerts.AlertsScreen(ui).render(body,
+                com.hydromate.mobile.ui.alerts.AlertsState(true, "Torre de demostración", Demo.alerts, pushText = "Notificaciones activas en este teléfono."),
+                { move(Destination.HOME) }, { render() }, {}, settings)
             Destination.SETTINGS -> SettingsScreen(ui).render(body,
                 ConnectionDraft("http://127.0.0.1:8000", "test-demo-aero", "Torre de demostración", "0"), state,
                 { ui.help("Prueba visual", "Esta vista no guarda configuración ni consulta servidores.") },
@@ -123,4 +129,24 @@ class VisualCheckActivity : Activity() {
         getExternalFilesDir(null)?.resolve("visual-check.json")?.writeText(report.toString(2))
     }
     private fun resourcesDensity() = ui.context.resources.displayMetrics.density
+}
+
+/** Debug-only sample data so the visual review shows D87 screens filled, without a server. */
+private object Demo {
+    val limits = Limits(5.5, 6.5, 560.0, 840.0, 18.0, 24.0, null, null, 10, false, 3, "Lechuga")
+    val profiles = listOf(
+        CropProfile(1, "Albahaca", "albahaca", "Pide mucha luz.", "Johnny's Selected Seeds", 5.5, 6.5, 500.0, 800.0, 18.0, 24.0, 12.0, 17.0, 16, true, "base", "HydroMate"),
+        CropProfile(2, "Fresa", "fresa", null, "University of Arizona CEAC", 5.5, 6.2, 400.0, 650.0, 16.0, 21.0, null, null, 12, true, "base", "HydroMate"),
+        CropProfile(3, "Lechuga", "lechuga", null, "University of Kentucky CCD-CP-63", 5.5, 6.5, 560.0, 840.0, 18.0, 24.0, 12.0, 17.0, 16, true, "base", "HydroMate"),
+        CropProfile(10, "Lechuga de invierno", "lechuga", null, null, 5.6, 6.2, 600.0, 850.0, 16.0, 22.0, null, null, null, false, "mine", "Tú"))
+    val actuators = mapOf("pump" to "CYCLE_OFF", "alarm" to "false", "dosing_auto" to "true", "dosing_phase" to "IDLE",
+        "dosing_channel" to "NONE", "dosing_block" to "PH_NOT_CALIBRATED", "dosing_fault" to "NONE", "pulses_today" to "[0,0,1,0]",
+        "ph_calibration" to "default", "tds_calibration" to "current")
+    val lights = LightState("AUTO", true, "DARK", java.time.Instant.now().minusSeconds(300))
+    val energy = Energy(listOf(EnergyDay("2026-12-16", 640.0, 266.7), EnergyDay("2026-12-17", 420.0, 175.0)), 441.7, 25,
+        "Sin estimar: la telemetría periódica no informa si la lámpara está prendida (necesita firmware).")
+    val alerts = AlertList(1, listOf(
+        Alert(2, "out_of_range", "ph", "pH fuera de rango", "Valor 7.4; rango 5.5–6.5.", true, java.time.Instant.now().minusSeconds(900), null),
+        Alert(1, "offline", null, "Torre sin conexión", "No llegan lecturas desde hace más de 10 min. Revisa la corriente y el Wi-Fi.", false,
+            java.time.Instant.now().minusSeconds(86400), java.time.Instant.now().minusSeconds(84000))))
 }

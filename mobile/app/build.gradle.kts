@@ -1,6 +1,10 @@
 import java.net.URI
+import java.util.Properties
 
 plugins { id("com.android.application") }
+// D87: Firebase config of the user's own project; without it the app builds and alerts stay in-app only.
+val hasFirebaseConfig = file("google-services.json").exists()
+if (hasFirebaseConfig) apply(plugin = "com.google.gms.google-services")
 android {
     buildFeatures { buildConfig = true }
     namespace = "com.hydromate.mobile"
@@ -9,8 +13,8 @@ android {
         applicationId = "com.hydromate.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.7.0-integration"
+        versionCode = 10
+        versionName = "1.0.0"
         // Read only the public URL from the versioned template, never a private .env.
         val defaultProductionUrl = providers.fileContents(rootProject.layout.projectDirectory.file("../.env.example"))
             .asText.map { text -> text.lineSequence().first { it.startsWith("HYDROMATE_APP_URL=") }.substringAfter('=') }
@@ -21,7 +25,24 @@ android {
                 && uri.rawQuery == null && uri.rawFragment == null && uri.path.isNullOrEmpty()
                 && (uri.port == -1 || uri.port in 1..65535)) { "HYDROMATE_APP_URL must be an HTTPS base URL without /api or credentials" }
         }
+        buildConfigField("boolean", "FIREBASE_CONFIGURED", hasFirebaseConfig.toString())
         buildConfigField("String", "PRODUCTION_API_URL", "\"${productionUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+    }
+    // D87: release signed with a key that lives outside the repository (never committed):
+    // HYDROMATE_KEYSTORE_PROPERTIES or ~/.hydromate/keystore.properties (storeFile, storePassword, keyAlias, keyPassword).
+    val signingFile = providers.environmentVariable("HYDROMATE_KEYSTORE_PROPERTIES").orNull?.let { File(it) }
+        ?: File(System.getProperty("user.home"), ".hydromate/keystore.properties")
+    if (signingFile.isFile) {
+        val signing = Properties().apply { signingFile.inputStream().use { load(it) } }
+        signingConfigs {
+            create("release") {
+                storeFile = File(signing.getProperty("storeFile"))
+                storePassword = signing.getProperty("storePassword")
+                keyAlias = signing.getProperty("keyAlias")
+                keyPassword = signing.getProperty("keyPassword")
+            }
+        }
+        buildTypes { getByName("release") { signingConfig = signingConfigs.getByName("release") } }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -36,6 +57,7 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     }
 }
 dependencies {
+    implementation("com.google.firebase:firebase-messaging:26.0.3")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

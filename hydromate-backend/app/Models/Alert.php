@@ -23,7 +23,7 @@ class Alert extends Model
     {
         $variable = self::VARIABLES[$this->variable] ?? $this->variable;
         return match ($this->type) {
-            'out_of_range' => ucfirst($variable).' fuera de rango',
+            'out_of_range' => ($variable === 'pH' ? 'pH' : ucfirst($variable)).' fuera de rango',
             'sensor_invalid' => 'Sensor de '.$variable.' con lectura inválida',
             'low_level' => 'Nivel de agua bajo: bomba detenida',
             'dosing_fault' => 'Falla de dosificación',

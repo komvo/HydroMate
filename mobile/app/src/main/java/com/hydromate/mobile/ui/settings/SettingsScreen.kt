@@ -54,7 +54,8 @@ class SettingsScreen(private val ui: Components) {
                login: (String, String) -> Unit = { _, _ -> }, logout: () -> Unit = {},
                chooseAccountTower: (Tower) -> Unit = {},
                register: (String, String, String) -> Unit = { _, _, _ -> }, addTower: () -> Unit = {},
-               developer: Boolean = true, setDeveloper: (Boolean) -> Unit = {}, leaveTower: (Tower) -> Unit = {}) = with(ui) {
+               developer: Boolean = true, setDeveloper: (Boolean) -> Unit = {}, leaveTower: (Tower) -> Unit = {},
+               pushStatus: String? = null, enablePush: () -> Unit = {}, openAlerts: () -> Unit = {}) = with(ui) {
         environment = config.environment
         portalHeader(root, "Tu HydroMate", "Centro de conexión y preferencias", GlassSymbol.SETTINGS)
         fun field(parent: LinearLayout, title: String, value: String, id: Int,
@@ -120,6 +121,13 @@ class SettingsScreen(private val ui: Components) {
                     .setNegativeButton("Cancelar", null).show()
             }, false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
             account.addView(button("Cerrar sesión", logout, false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        }
+        // D87 (RF-21): alerts as phone notifications.
+        if (session != null) {
+            section(root, "Notificaciones", "Avisos de alertas de tus torres en este teléfono")
+            val push = card(root)
+            push.addView(text(pushStatus ?: "Revisando…", 14).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE })
+            actions(push, button("Activar notificaciones", enablePush, false), button("Ver alertas", openAlerts, false))
         }
         section(root, "Torre")
         val tower = card(root)

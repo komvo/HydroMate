@@ -63,3 +63,11 @@ service-account*.json
 
 # Salidas regenerables del CAD (cad/build.py)
 /cad/out/
+
+# D87: Firebase y firma de la app: archivos privados, nunca en Git
+**/google-services.json
+**/*firebase-adminsdk*.json
+**/*service-account*.json
+*.jks
+*.keystore
+**/keystore.properties

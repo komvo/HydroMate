@@ -18,6 +18,10 @@ import com.hydromate.mobile.ui.history.Metric
 import com.hydromate.mobile.ui.cultivation.CultivationScreen
 import com.hydromate.mobile.ui.control.ControlScreen
 import com.hydromate.mobile.ui.control.ControlState
+import com.hydromate.mobile.ui.alerts.AlertsScreen
+import com.hydromate.mobile.ui.alerts.AlertsState
+import com.hydromate.mobile.ui.cultivation.CultivationActions
+import com.hydromate.mobile.ui.cultivation.CultivationState
 import org.json.JSONObject
 import com.hydromate.mobile.ui.settings.*
 import java.time.Instant
@@ -25,6 +29,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 
 class MainActivity : Activity() {
+    companion object { private const val PUSH_PERMISSION = 7301 }
     private val executor = Executors.newFixedThreadPool(2)
     private var pending: Future<*>? = null
     private val repository = TelemetryRepository()
@@ -48,6 +53,20 @@ class MainActivity : Activity() {
     private var commandSending: String? = null
     private var commandResult: String? = null
     private var commandAccepted: Boolean? = null
+    // D87: per-tower data of Control, Cultivo and Alertas; cleared when the tower changes.
+    private var careDevice: String? = null
+    private var limits: Limits? = null
+    private var profiles: List<CropProfile>? = null
+    private var alertList: AlertList? = null
+    private var lights: LightState? = null
+    private var energy: Energy? = null
+    private val careErrors = mutableMapOf<String, String>()
+    private val careLoading = mutableSetOf<String>()
+    private var careBusy: String? = null
+    private var alertsOpenOnly = false
+    private var alertsOrigin = Destination.HOME
+    private var alertsCheckedAt = 0L
+    private var pushStatus: String? = null
     private var metric = Metric.PH
     private var scenario = 0
     private var appearance = "aero"
@@ -112,7 +131,17 @@ class MainActivity : Activity() {
         frame.requestApplyInsets()
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(
             android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::goBack)
+        Push.createChannel(this)
+        if (opensAlerts(intent)) destination = Destination.ALERTS
         render()
+    }
+
+    private fun opensAlerts(intent: android.content.Intent?) =
+        intent?.getBooleanExtra(Push.EXTRA_OPEN_ALERTS, false) == true || intent?.extras?.containsKey("alert_id") == true
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        if (opensAlerts(intent)) navigate(Destination.ALERTS)
     }
 
     @Suppress("DEPRECATION")
@@ -141,6 +170,8 @@ class MainActivity : Activity() {
         super.onStart(); active = true
         if (state == ReadingState.Idle) refreshData()
         else presentState()
+        loadCareFor(destination)
+        syncPush()
         pollHandler.removeCallbacks(poll); pollHandler.postDelayed(poll, 2000)
     }
 
@@ -150,13 +181,16 @@ class MainActivity : Activity() {
     private fun navigate(next: Destination) {
         captureDraft()
         if (next == Destination.CONTROL && destination != Destination.CONTROL) controlOrigin = destination
+        if (next == Destination.ALERTS && destination != Destination.ALERTS) alertsOrigin = destination
         destination = next
         scroll.scrollTo(0, 0); render(); ui.fade(content)
         if (state == ReadingState.Idle && next in listOf(Destination.HOME, Destination.HISTORY)) refreshData()
+        loadCareFor(next)
     }
     private fun goBack() {
         when (destination) {
             Destination.CONTROL -> navigate(controlOrigin)
+            Destination.ALERTS -> navigate(if (alertsOrigin == Destination.ALERTS) Destination.HOME else alertsOrigin)
             Destination.HOME -> finish()
             else -> navigate(Destination.HOME)
         }
@@ -177,7 +211,7 @@ class MainActivity : Activity() {
         if (scenario == 0) refreshData() else settings.updateState(state, true)
     }
     private fun selectSavedTower(value: ConnectionSettings) {
-        captureDraft(); invalidateRequest()
+        captureDraft(); invalidateRequest(); clearCare()
         config = value; draft = value.draft(); connections.save(value)
         if (config.environment == ConnectionEnvironment.PRODUCTION) scenario = 0
         state = if (scenario > 0) PreviewSupport.load(scenario)!! else ReadingState.Idle
@@ -212,6 +246,7 @@ class MainActivity : Activity() {
                 val session = result.getOrThrow()
                 if (config.server != server || config.environment != environment) return@runOnUiThread
                 auth.save(environment, server, session)
+                syncPush()
                 val tower = session.tower(config.device) ?: session.towers.firstOrNull()
                 if (tower != null && tower.deviceId != config.device) chooseAccountTower(tower)
                 else { state = ReadingState.Idle; render(); refreshData() }
@@ -264,6 +299,7 @@ class MainActivity : Activity() {
     }
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == PUSH_PERMISSION) { syncPush(ask = false); render(); return }
         if (requestCode == AddTowerFlow.PERMISSION_REQUEST)
             addTowerFlow?.onPermissions(grantResults.isNotEmpty() && grantResults.all { it == android.content.pm.PackageManager.PERMISSION_GRANTED })
     }
@@ -272,7 +308,14 @@ class MainActivity : Activity() {
         val server = config.server; val production = config.environment == ConnectionEnvironment.PRODUCTION
         auth.clear(config.environment, config.server)
         invalidateRequest()
-        if (session != null) executor.submit { AuthApi.logout(server, session.token, production) }
+        val phoneToken = Push.saved(this)
+        Push.remember(this, phoneToken, null)
+        if (session != null) executor.submit {
+            // D87: this phone stops receiving alerts (the server also drops it with the session).
+            if (phoneToken != null) runCatching { TowerCare.unregisterPush(server, session.token, production, phoneToken) }
+            AuthApi.logout(server, session.token, production)
+        }
+        clearCare(); pushStatus = null
         state = ReadingState.Failed(FailureKind.AUTH, "Sesión cerrada"); render()
     }
     private fun controlState(): ControlState {
@@ -281,23 +324,42 @@ class MainActivity : Activity() {
         val latest = (state as? ReadingState.Ready)?.values?.firstOrNull { it.actuators.isNotEmpty() }
         return ControlState(session != null, tower?.canOperate == true, tower?.roleTitle,
             latest?.actuators ?: emptyMap(), latest?.let { it.captured ?: it.received },
-            commandSending, commandResult, commandAccepted)
+            commandSending, commandResult, commandAccepted, lights, careErrors["lights"], energy, careErrors["energy"],
+            (state as? ReadingState.Ready)?.deviceState == TelemetryState.STALE, alertList?.openCount)
     }
-    private fun sendCommand(label: String, body: JSONObject) {
+    private fun sendCommand(label: String, body: JSONObject) = sendCommands(listOf(label to body))
+
+    /** D87: one or more orders, one after another; stops at the first one the tower does not accept. */
+    private fun sendCommands(steps: List<Pair<String, JSONObject>>) {
         val session = auth.load(config.environment, config.server) ?: return
-        if (commandSending != null) return
+        if (commandSending != null || steps.isEmpty()) return
         val server = config.server; val device = config.device
         val production = config.environment == ConnectionEnvironment.PRODUCTION
+        val label = if (steps.size == 1) steps[0].first else "volver a automático"
         commandSending = label; commandResult = null; commandAccepted = null
         if (destination == Destination.CONTROL) render()
         executor.submit {
-            val result = runCatching { RemoteControl.send(server, device, session.token, production, body) }
+            val result = runCatching {
+                var last: CommandOutcome? = null
+                for ((index, step) in steps.withIndex()) {
+                    if (steps.size > 1) runOnUiThread { commandSending = "${step.first} (${index + 1} de ${steps.size})"; if (destination == Destination.CONTROL) render() }
+                    val outcome = RemoteControl.send(server, device, session.token, production, step.second)
+                    last = outcome
+                    // Every hm-control-1 answer carries the lamp state (firmware 17/12).
+                    if (outcome.result.containsKey("light_mode")) runOnUiThread {
+                        if (config.device == device) lights = LightState(outcome.result["light_mode"], outcome.result["light_on"]?.toBooleanStrictOrNull(), outcome.result["light"], Instant.now())
+                    }
+                    if (!outcome.accepted) break
+                }
+                last!!
+            }
             runOnUiThread {
                 if (isDestroyed || isFinishing) return@runOnUiThread
                 commandSending = null
                 result.onSuccess { outcome ->
                     commandAccepted = outcome.accepted
                     commandResult = "${label.replaceFirstChar { it.uppercase() }}: ${RemoteControl.explain(outcome)}"
+                    if (config.device == device) loadLights()
                 }.onFailure { error ->
                     commandAccepted = false
                     commandResult = if (error is CommandRejectedByApi) error.message else failure(error).kind.explanation
@@ -339,6 +401,120 @@ class MainActivity : Activity() {
             }
         }
     }
+    // ---- D87: limits, alerts, profiles, lamps, energy and push -------------------------------
+
+    private fun clearCare() {
+        careDevice = null; limits = null; profiles = null; alertList = null; lights = null; energy = null
+        careErrors.clear(); careLoading.clear(); careBusy = null; alertsCheckedAt = 0
+    }
+
+    private fun loadCareFor(target: Destination) {
+        if (scenario > 0) return
+        when (target) {
+            Destination.HOME -> { loadAlerts(throttled = true); if (limits == null) loadLimits() }
+            Destination.CONTROL -> { loadLights(); loadEnergy(); loadAlerts(throttled = true) }
+            Destination.CULTIVATION -> { loadLimits(); loadProfiles() }
+            Destination.ALERTS -> loadAlerts()
+            else -> Unit
+        }
+    }
+
+    /** Runs one API call for the current tower and shows the result only if the tower did not change. */
+    private fun <T> care(key: String, work: (server: String, device: String, token: String, production: Boolean) -> T, done: (T) -> Unit) {
+        val session = auth.load(config.environment, config.server) ?: return
+        if (scenario > 0 || key in careLoading) return
+        if (careDevice != requestIdentity()) { clearCare(); careDevice = requestIdentity() }
+        val identity = requestIdentity(); val server = config.server; val device = config.device
+        val production = config.environment == ConnectionEnvironment.PRODUCTION
+        careLoading += key
+        executor.submit {
+            val result = runCatching { work(server, device, session.token, production) }
+            runOnUiThread {
+                if (isDestroyed || isFinishing) return@runOnUiThread
+                careLoading -= key
+                if (identity != requestIdentity()) return@runOnUiThread
+                result.onSuccess { careErrors.remove(key); done(it) }.onFailure { error ->
+                    if ((error as? TelemetryHttpException)?.status == 401) auth.clear(config.environment, config.server)
+                    careErrors[key] = if (error is CareRejected) error.message.orEmpty() else failure(error).kind.explanation
+                }
+                if (destination != Destination.SETTINGS) render()
+            }
+        }
+    }
+
+    private fun loadLights() = care("lights", TowerCare::lights) { lights = it }
+    private fun loadEnergy() = care("energy", { s, d, t, p -> TowerCare.energy(s, d, t, p) }) { energy = it }
+    private fun loadLimits() = care("limits", TowerCare::limits) { limits = it }
+    private fun loadProfiles() = care("profiles", { s, _, t, p -> TowerCare.profiles(s, t, p) }) { profiles = it }
+    private fun loadAlerts(throttled: Boolean = false) {
+        if (throttled && System.currentTimeMillis() - alertsCheckedAt < 30_000 && alertList != null) return
+        alertsCheckedAt = System.currentTimeMillis()
+        care("alerts", { s, d, t, p -> TowerCare.alerts(s, d, t, p) }) { alertList = it }
+    }
+
+    /** Limits or profile changes: shows progress, then reloads both lists. */
+    private fun careChange(label: String, work: (String, String, String, Boolean) -> Unit, success: String) {
+        if (careBusy != null) return
+        careBusy = label; render()
+        care("change", { s, d, t, p -> work(s, d, t, p) }) {
+            android.widget.Toast.makeText(this, success, android.widget.Toast.LENGTH_SHORT).show()
+        }
+        // The busy label clears when the change answers (care() re-renders); reload what it touched.
+        pollHandler.postDelayed(object : Runnable {
+            override fun run() {
+                if ("change" in careLoading) { pollHandler.postDelayed(this, 300); return }
+                careBusy = null
+                careErrors["change"]?.let { careErrors["limits"] = it; careErrors.remove("change") }
+                loadLimits(); loadProfiles()
+            }
+        }, 300)
+    }
+
+    private fun cultivationActions() = CultivationActions(
+        reload = { loadLimits(); loadProfiles() },
+        saveLimits = { l -> careChange("Guardando rangos", { s, d, t, p -> TowerCare.saveLimits(s, d, t, p, l) }, "Rangos guardados") },
+        activate = { profile -> careChange("Activando ${profile.name}", { s, d, t, p -> TowerCare.activate(s, d, t, p, profile.id) }, "Perfil ${profile.name} activo") },
+        clone = { profile -> careChange("Copiando ${profile.name}", { s, _, t, p -> TowerCare.cloneProfile(s, t, p, profile.id) }, "Copia creada en tus perfiles") },
+        save = { profile, id -> careChange("Guardando ${profile.name}", { s, _, t, p -> TowerCare.saveProfile(s, t, p, profile, id) }, "Perfil guardado") },
+        delete = { profile -> careChange("Eliminando ${profile.name}", { s, _, t, p -> TowerCare.deleteProfile(s, t, p, profile.id) }, "Perfil eliminado") },
+        openSettings = { navigate(Destination.SETTINGS) },
+    )
+
+    /** RF-21: registers this phone's FCM token for the signed-in account, once per account and server. */
+    private fun syncPush(ask: Boolean = false) {
+        val session = auth.load(config.environment, config.server)
+        if (session == null) { pushStatus = null; return }
+        if (!Push.configured) {
+            pushStatus = "Esta versión de la app no trae Firebase, así que no puede recibir notificaciones. Las alertas siguen en la pantalla Alertas."
+            return
+        }
+        if (!Push.permitted(this)) {
+            if (ask && Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), PUSH_PERMISSION)
+            pushStatus = "Notificaciones desactivadas en este teléfono. Toca «Activar notificaciones» para recibir las alertas."
+            return
+        }
+        val account = "${config.server}|${session.email}"
+        val server = config.server; val production = config.environment == ConnectionEnvironment.PRODUCTION
+        Push.token { fcm, error ->
+            if (fcm == null) { runOnUiThread { pushStatus = "No se pudo obtener el registro de Firebase: ${error?.message ?: "sin detalle"}"; if (destination == Destination.SETTINGS) render() }; return@token }
+            if (!ask && Push.saved(this) == fcm && Push.registeredFor(this) == account) {
+                runOnUiThread { pushStatus = pushStatus ?: "Notificaciones activas en este teléfono."; if (destination == Destination.SETTINGS) render() }
+                return@token
+            }
+            executor.submit {
+                val result = runCatching { TowerCare.registerPush(server, session.token, production, fcm) }
+                runOnUiThread {
+                    result.onSuccess { serverReady ->
+                        Push.remember(this, fcm, account)
+                        pushStatus = if (serverReady) "Notificaciones activas en este teléfono." else
+                            "Teléfono registrado, pero el servidor todavía no tiene Firebase configurado: las alertas se ven en la app."
+                    }.onFailure { pushStatus = "No se pudo registrar este teléfono: " + (if (it is CareRejected) it.message else failure(it).kind.explanation) }
+                    if (destination == Destination.SETTINGS) render()
+                }
+            }
+        }
+    }
+
     private fun requestIdentity() = "${config.environment}\n${config.server}\n${config.device}"
     private fun refresh() = refreshData(requestNew = true)
     private fun refreshData(requestNew: Boolean = false, background: Boolean = false) {
@@ -379,6 +555,7 @@ class MainActivity : Activity() {
                 val updated = state as? ReadingState.Ready
                 if (!background || old == null || updated == null || old.values != updated.values || old.deviceState != updated.deviceState)
                     presentState()
+                if (destination == Destination.HOME || destination == Destination.CONTROL) loadAlerts(throttled = true)
             }
         }
     }
@@ -409,10 +586,19 @@ class MainActivity : Activity() {
                 if (scenario > 0) "Torre de demostración" else config.name,
                 PreviewSupport.referenceAge(scenario, config.ageMinutes),
                 ::refresh, { navigate(Destination.SETTINGS) }, { navigate(Destination.CULTIVATION) }, { navigate(Destination.CONTROL) },
-                { metric = it; navigate(Destination.HISTORY) })
+                { metric = it; navigate(Destination.HISTORY) }, limits?.profileName, alertList?.openCount, { navigate(Destination.ALERTS) })
             Destination.HISTORY -> HistoryScreen(ui).render(content, state, metric, { metric = it; render() },
                 ::refresh, { navigate(Destination.SETTINGS) })
-            Destination.CULTIVATION -> CultivationScreen(ui).render(content)
+            Destination.CULTIVATION -> {
+                val tower = auth.load(config.environment, config.server)?.tower(config.device)
+                CultivationScreen(ui).render(content, CultivationState(auth.load(config.environment, config.server) != null,
+                    tower?.canOperate == true, config.name, limits, profiles, "limits" in careLoading || "profiles" in careLoading,
+                    careErrors["limits"] ?: careErrors["profiles"], careBusy), cultivationActions())
+            }
+            Destination.ALERTS -> AlertsScreen(ui).render(content, AlertsState(auth.load(config.environment, config.server) != null,
+                config.name, alertList, "alerts" in careLoading, careErrors["alerts"], alertsOpenOnly,
+                pushStatus ?: if (Push.configured) "Notificaciones: revisa «Más › Notificaciones»." else "Este teléfono no recibe notificaciones push: revisa las alertas aquí."),
+                ::goBack, { loadAlerts() }, { alertsOpenOnly = it; render() }, { navigate(Destination.SETTINGS) })
             Destination.CONTROL -> ControlScreen(ui).render(content, ::goBack, controlExpanded, { controlExpanded = it },
                 controlState(),
                 { seconds -> sendCommand("pausa de bomba", JSONObject().put("action", "pump_pause").put("seconds", seconds)) },
@@ -420,7 +606,13 @@ class MainActivity : Activity() {
                 { enabled -> sendCommand(if (enabled) "activar automático" else "desactivar automático",
                     JSONObject().put("action", "dosing_auto").put("enabled", enabled)) },
                 { channel, ms -> sendCommand("pulso $channel $ms ms",
-                    JSONObject().put("action", "dose_pulse").put("channel", channel).put("ms", ms)) })
+                    JSONObject().put("action", "dose_pulse").put("channel", channel).put("ms", ms)) },
+                { mode -> sendCommand(when (mode) { "on" -> "prender luces"; "off" -> "apagar luces"; else -> "luces en automático" },
+                    JSONObject().put("action", "light").put("mode", mode)) },
+                { sendCommands(listOf("reanudar bomba" to JSONObject().put("action", "pump_resume"),
+                    "activar dosificación automática" to JSONObject().put("action", "dosing_auto").put("enabled", true),
+                    "luces en automático" to JSONObject().put("action", "light").put("mode", "auto"))) },
+                { navigate(Destination.ALERTS) }, { navigate(Destination.SETTINGS) })
             Destination.SETTINGS -> settings.render(content, draft, state, ::saveConnection,
                 { navigate(Destination.CONTROL) }, appearance, { value ->
                     captureDraft()
@@ -428,7 +620,8 @@ class MainActivity : Activity() {
                     recreate()
                 }, scenario, ::selectScenario, connections.saved(), ::selectSavedTower, ::chooseEnvironment,
                 auth.load(config.environment, config.server), config.device, ::signIn, ::signOut, ::chooseAccountTower,
-                ::register, ::addTower, developer, ::setDeveloper, ::leaveTower)
+                ::register, ::addTower, developer, ::setDeveloper, ::leaveTower,
+                pushStatus, { syncPush(ask = true) }, { navigate(Destination.ALERTS) })
         }
         navigation.show(destination, ::navigate)
     }
