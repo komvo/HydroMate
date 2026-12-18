@@ -57,6 +57,7 @@ class VisualCheckActivity : Activity() {
         scroll = frame.scroll
         body = frame.content
         nav = frame.navigation
+        frame.scroll.onSwipe = { step -> screen.beside(step)?.let { screen = it; scroll.scrollTo(0, 0); render(); ui.slide(body, step) } }
         setContentView(frame)
         @Suppress("DEPRECATION")
         window.statusBarColor = ui.color(R.color.background)
@@ -81,7 +82,7 @@ class VisualCheckActivity : Activity() {
                 "Torre de demostración", Demo.limits, Demo.profiles))
             Destination.CONTROL -> ControlScreen(ui).render(body, { move(Destination.HOME) }, expanded, { expanded = it },
                 com.hydromate.mobile.ui.control.ControlState(true, true, "propietario", Demo.actuators, java.time.Instant.now().minusSeconds(40),
-                    lights = Demo.lights, energy = Demo.energy, openAlerts = 2))
+                    lights = Demo.lights, openAlerts = 2))
             Destination.ALERTS -> com.hydromate.mobile.ui.alerts.AlertsScreen(ui).render(body,
                 com.hydromate.mobile.ui.alerts.AlertsState(true, "Torre de demostración", Demo.alerts, pushText = "Notificaciones activas en este teléfono."),
                 { move(Destination.HOME) }, { render() }, {}, settings)
@@ -143,8 +144,6 @@ private object Demo {
         "dosing_channel" to "NONE", "dosing_block" to "PH_NOT_CALIBRATED", "dosing_fault" to "NONE", "pulses_today" to "[0,0,1,0]",
         "ph_calibration" to "default", "tds_calibration" to "current")
     val lights = LightState("AUTO", true, "DARK", java.time.Instant.now().minusSeconds(300))
-    val energy = Energy(listOf(EnergyDay("2026-12-16", 640.0, 266.7), EnergyDay("2026-12-17", 420.0, 175.0)), 441.7, 25,
-        "Sin estimar: la telemetría periódica no informa si la lámpara está prendida (necesita firmware).")
     val alerts = AlertList(1, listOf(
         Alert(2, "out_of_range", "ph", "pH fuera de rango", "Valor 7.4; rango 5.5–6.5.", true, java.time.Instant.now().minusSeconds(900), null),
         Alert(1, "offline", null, "Torre sin conexión", "No llegan lecturas desde hace más de 10 min. Revisa la corriente y el Wi-Fi.", false,

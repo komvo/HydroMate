@@ -13,8 +13,8 @@ android {
         applicationId = "com.hydromate.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.0.0"
+        versionCode = 11
+        versionName = "1.0.1"
         // Read only the public URL from the versioned template, never a private .env.
         val defaultProductionUrl = providers.fileContents(rootProject.layout.projectDirectory.file("../.env.example"))
             .asText.map { text -> text.lineSequence().first { it.startsWith("HYDROMATE_APP_URL=") }.substringAfter('=') }

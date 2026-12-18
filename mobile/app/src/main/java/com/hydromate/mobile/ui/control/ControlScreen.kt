@@ -3,7 +3,6 @@ package com.hydromate.mobile.ui.control
 import android.app.AlertDialog
 import android.view.View
 import android.widget.LinearLayout
-import com.hydromate.mobile.Energy
 import com.hydromate.mobile.LightState
 import com.hydromate.mobile.R
 import com.hydromate.mobile.ui.*
@@ -21,8 +20,6 @@ data class ControlState(
     val lastAccepted: Boolean? = null,
     val lights: LightState? = null,
     val lightsError: String? = null,
-    val energy: Energy? = null,
-    val energyError: String? = null,
     val stale: Boolean = false,
     val openAlerts: Int? = null,
 ) {
@@ -33,6 +30,32 @@ data class ControlState(
         if (lights?.mode == "ON" || lights?.mode == "OFF") add("luces ${if (lights.mode == "ON") "prendidas" else "apagadas"} a mano")
     }
     val known get() = actuators.isNotEmpty() || lights?.mode != null
+
+    /** Everything that keeps the tower from dosing by itself, each with what to do. Empty = nothing missing. */
+    val dosingMissing: List<Pair<String, String>> get() = buildList {
+        val a = actuators
+        if (a.isEmpty()) return@buildList
+        if (a["dosing_enabled"] == "false") { add("Dosificación desactivada en la torre" to "Su programa la trae apagada; se activa al cargarlo."); return@buildList }
+        a["dosing_fault"]?.takeIf { it != "NONE" }?.let { add("Falla de dosificación" to "Revisa botellas, mangueras y válvulas, y bórrala en la torre con DOSE RESET.") }
+        if (a["pump"] == "BLOCKED_LOW_LEVEL" || a["dosing_block"] == "LOW_LEVEL") add("Sin agua según el flotador" to "Llena el depósito. Si ya hay agua, revisa que el flotador suba libre y su cable.")
+        if (a["pump"] == "PAUSED") add("Bomba en pausa" to "Reanúdala aquí abajo: solo dosifica con el agua circulando.")
+        if (a["dosing_auto"] != "true") add("Automática apagada" to "Actívala aquí abajo.")
+        calibrationGap("pH", a["ph_calibration"])?.let { add(it) }
+        calibrationGap("TDS", a["tds_calibration"])?.let { add(it) }
+        when (a["dosing_block"]) {
+            "SENSOR_INVALID" -> add("Sin lectura válida de pH o TDS" to "Revisa que las dos sondas estén conectadas y dentro del agua.")
+            "SENSOR_STALE" -> add("Lectura atrasada de pH o TDS" to "Si no se quita sola en un minuto, revisa las sondas.")
+            "CLOCK_UNSET" -> add("La torre no tiene hora" to "La toma de internet: revisa su Wi-Fi.")
+            "DAILY_LIMIT" -> add("Límite de dosis de hoy" to "Vuelve a dosificar mañana.")
+        }
+    }
+    val calibrationMissing get() = listOf("ph_calibration", "tds_calibration").any { actuators[it] == "default" || actuators[it] == "expired" }
+
+    private fun calibrationGap(sensor: String, value: String?) = when (value) {
+        "default" -> "$sensor: calibración sin guardar" to "La torre no tiene ninguna guardada. Ajustar el tornillo de la placa no la guarda: falta el paso por USB."
+        "expired" -> "$sensor: calibración vencida" to "Toca repetirla: pH cada 14 días y TDS cada 30."
+        else -> null
+    }
 }
 
 class ControlScreen(private val ui: Components) {
@@ -72,9 +95,6 @@ class ControlScreen(private val ui: Components) {
             a["dosing_fault"]?.takeIf { it != "NONE" }?.let {
                 panel.addView(text("Falla de dosificación: ${faultText(it)}. Se revisa y se borra en el equipo (DOSE RESET), nunca a distancia.", 15, true, color(R.color.critical)))
             }
-            a["dosing_block"]?.takeIf { it !in listOf("NONE", "BUSY", "IN_RANGE") }?.let {
-                panel.addView(text("Dosificación automática detenida por: ${blockText(it)}", 14, tint = muted))
-            }
         }
         state.openAlerts?.takeIf { it > 0 }?.let { count ->
             panel.addView(button(if (count == 1) "Ver 1 alerta abierta" else "Ver $count alertas abiertas", openAlerts, false),
@@ -105,6 +125,7 @@ class ControlScreen(private val ui: Components) {
         }, 20, true, if (manual.isEmpty()) primary else color(R.color.warning)))
         mode.addView(text(when {
             !state.known -> "Todavía no hay estado reportado de la bomba ni de las luces."
+            manual.isEmpty() && state.dosingMissing.isNotEmpty() -> "La bomba sigue su ciclo y las luces prenden con poca luz. La dosificación está activada, pero todavía le falta algo: lo ves en «Dosificación»."
             manual.isEmpty() -> "La bomba sigue su ciclo, la dosificación corrige pH y TDS y las luces prenden con poca luz."
             else -> "A mano: ${manual.joinToString(", ")}."
         }, 14, tint = muted))
@@ -134,7 +155,38 @@ class ControlScreen(private val ui: Components) {
         action(lamps, "Apagar luces", false, "Apagar luces a mano") { setLight("off") }
         action(lamps, "Automático (por luz)", lights?.mode == "ON" || lights?.mode == "OFF", "Luces en automático según el sensor de luz") { setLight("auto") }
 
-        section(root, "Bomba y dosificación", "La torre aplica cada orden solo si sus protecciones lo permiten")
+        val missing = state.dosingMissing
+        if (a.isNotEmpty()) {
+            section(root, "Dosificación", "Qué necesita la torre para dosificar sola")
+            val dosing = card(root, if (missing.isEmpty()) null else color(R.color.warning_soft))
+            if (missing.isEmpty()) {
+                dosing.addView(text(if (a["dosing_block"] == "IN_RANGE") "pH y TDS en su objetivo" else "Lista para dosificar", 18, true, primary))
+                dosing.addView(text(when (a["dosing_block"]) {
+                    "IN_RANGE" -> "No hace falta dosificar ahora."
+                    "PUMP_NOT_RUNNING" -> "Espera a que la bomba lleve 1 min encendida."
+                    "BUSY" -> "Hay una dosis o una mezcla en curso."
+                    else -> "Dosifica cuando pH o TDS salen de su objetivo (pH 6.0, 700 ppm)."
+                }, 14, tint = muted))
+            } else {
+                dosing.addView(text(if (missing.size == 1) "Falta 1 cosa" else "Faltan ${missing.size} cosas", 18, true, color(R.color.warning)))
+                missing.forEach { (title, fix) ->
+                    dosing.addView(text(title, 15, true).apply { setPadding(0, dp(8), 0, 0) })
+                    dosing.addView(text(fix, 14, tint = muted))
+                }
+            }
+            if (state.calibrationMissing) {
+                dosing.addView(text("Mientras tanto puedes dosificar a mano con «Dosis a mano…»: no necesita calibración, solo agua y la bomba con 1 min encendida.", 14, tint = ink).apply { setPadding(0, dp(10), 0, 0) })
+                // RF-30: calibration is saved at the tower by serial; the firmware has no remote calibration.
+                dosing.addView(button("Cómo guardar la calibración", {
+                    help("Guardar la calibración", "Se hace en la torre, con la computadora por USB (monitor serie a 115200), no desde la app.\n\n" +
+                        "pH: sonda en buffer 6.86, esperar 2 min y escribir CAL PH 6.86; enjuagar, buffer 4.00, esperar y CAL PH 4.00; luego CAL PH SAVE. Debe contestar CAL_PH_SAVED. Verificar con 9.18 (CAL CHECK PH 9.18): error ≤ 0.10.\n\n" +
+                        "TDS: sonda y termómetro en patrón de 1413 µS/cm, esperar 2 min y escribir CAL TDS 707. Debe contestar CAL_TDS_SAVED. Verificar con el patrón diluido 1:1 (CAL CHECK TDS 353): error ≤ 5 %.\n\n" +
+                        "La torre necesita hora (Wi-Fi) para guardar la fecha. Este aviso desaparece solo cuando las dos quedan guardadas.")
+                }, false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            }
+        }
+
+        section(root, "Órdenes", "La torre aplica cada una solo si sus protecciones lo permiten")
         val actions = card(root)
         action(actions, "Pausar bomba 5 min", false) {
             confirm("Pausar la bomba", "La bomba se detiene 5 minutos y luego vuelve sola a su ciclo. Las raíces quedan sin recirculación durante ese tiempo.", "Pausar") { pausePump(300) }
@@ -149,51 +201,19 @@ class ControlScreen(private val ui: Components) {
                     "La torre corregirá pH y nutrientes hacia sus objetivos (pH 6.0, 700 ppm). Necesita sensores calibrados y agua suficiente.",
                 if (auto) "Desactivar" else "Activar") { setAuto(!auto) }
         }
-        action(actions, "Pulso de prueba de dosificación…", false) {
+        action(actions, "Dosis a mano…", false) {
             val channels = listOf("A" to "Nutriente A", "B" to "Nutriente B", "UP" to "pH Up", "DOWN" to "pH Down")
             AlertDialog.Builder(context).setTitle("Canal").setItems(channels.map { it.second }.toTypedArray()) { _, i ->
                 val durations = listOf(500, 1000, 2000)
                 AlertDialog.Builder(context).setTitle("Duración del pulso")
                     .setItems(arrayOf("Medio segundo", "1 segundo", "2 segundos")) { _, j ->
-                        confirm("Confirmar pulso", "Abrir ${channels[i].second} durante ${durations[j]} ms. La torre lo rechaza si falta agua, la bomba no está circulando, hay otra dosis en curso, una falla o se llegó al límite diario.", "Enviar") {
+                        confirm("Confirmar dosis", "Entra líquido de verdad al depósito: se abre ${channels[i].second} durante ${durations[j]} ms. Espera a que se mezcle y mira pH y TDS antes de repetir.\n\nLa torre la rechaza si falta agua, si la bomba lleva menos de 1 min encendida, si hay otra dosis o mezcla en curso, si hay una falla o si se llegó al límite diario.", "Enviar") {
                             pulse(channels[i].first, durations[j])
                         }
                     }.setNegativeButton("Cancelar", null).show()
             }.setNegativeButton("Cancelar", null).show()
         }
         a["pulses_today"]?.let { actions.addView(text("Pulsos de hoy: ${pulsesText(it)}", 14, tint = muted).apply { setPadding(0, dp(8), 0, 0) }) }
-
-        // RF-30: calibration is done at the tower by serial; the app only shows its state.
-        section(root, "Calibración de sensores")
-        val calibration = card(root)
-        if (a["ph_calibration"] == null) calibration.addView(text("La torre todavía no informa su calibración.", 14, tint = muted))
-        else {
-            calibration.addView(text("pH: ${calibrationText(a["ph_calibration"])}", 16, true, calibrationTone(a["ph_calibration"])))
-            calibration.addView(text("TDS: ${calibrationText(a["tds_calibration"])}", 16, true, calibrationTone(a["tds_calibration"])))
-            calibration.addView(text("Sin calibración vigente de los dos la torre no dosifica en automático. pH vence a los 14 días y TDS a los 30.", 14, tint = muted))
-        }
-        calibration.addView(button("Cómo calibrar", {
-            help("Cómo calibrar", "Se hace en la torre, con la computadora por USB (monitor serie a 115200), no desde la app.\n\n" +
-                "pH: sonda en buffer 6.86, esperar 2 min y escribir CAL PH 6.86; enjuagar, buffer 4.00 y CAL PH 4.00; luego CAL PH SAVE. Verificar con 9.18 (CAL CHECK PH 9.18): error ≤ 0.10.\n\n" +
-                "TDS: sonda y termómetro en patrón de 1413 µS/cm, esperar 2 min y escribir CAL TDS 707. Verificar con el patrón diluido 1:1 (CAL CHECK TDS 353): error ≤ 5 %.\n\n" +
-                "Guía completa: docs/CALIBRACION.md del proyecto.")
-        }, false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-
-        // RF-26: estimated, never measured.
-        section(root, "Consumo estimado", "Estimado con la potencia nominal; no es una medición")
-        val power = card(root)
-        val energy = state.energy
-        when {
-            energy != null -> {
-                val today = energy.days.lastOrNull()
-                power.addView(metric(String.format(java.util.Locale.getDefault(), "%.0f", energy.totalWh), "Wh en ${energy.days.size} días", 28))
-                today?.let { power.addView(text("Hoy: bomba ${it.pumpMinutes.toInt()} min ≈ ${String.format(java.util.Locale.getDefault(), "%.1f", it.pumpWh)} Wh", 15)) }
-                power.addView(badge("Estimado: bomba ${energy.watts} W × tiempo encendida"))
-                power.addView(text("Luces: ${energy.lightsNote.removePrefix("Sin estimar: ").ifBlank { "sin estimar" }}", 13, tint = muted))
-            }
-            state.energyError != null -> power.addView(text("No se pudo calcular: ${state.energyError}", 14, tint = muted))
-            else -> power.addView(text("Calculando…", 14, tint = muted))
-        }
 
         val notes = card(root)
         disclosure(notes, "cómo funciona", expanded, expand) { detail ->
@@ -204,12 +224,6 @@ class ControlScreen(private val ui: Components) {
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) }
         })
     }
-
-    private fun calibrationText(value: String?) = when (value) {
-        "current" -> "vigente"; "expired" -> "vencida, recalibrar"; "default" -> "sin calibrar"; else -> "desconocida"
-    }
-
-    private fun calibrationTone(value: String?) = if (value == "current") ui.primary else ui.color(R.color.warning)
 
     private fun pulsesText(raw: String): String {
         val values = raw.trim('[', ']').split(',').map { it.trim() }
@@ -244,17 +258,4 @@ class ControlScreen(private val ui: Components) {
         else -> "desconocido"
     }
 
-    private fun blockText(block: String) = when (block) {
-        "AUTO_DISABLED" -> "automático desactivado"
-        "LOW_LEVEL" -> "nivel bajo"
-        "PUMP_NOT_RUNNING" -> "bomba sin circular"
-        "PH_NOT_CALIBRATED" -> "pH sin calibración vigente"
-        "TDS_NOT_CALIBRATED" -> "TDS sin calibración vigente"
-        "SENSOR_INVALID" -> "sensor inválido"
-        "SENSOR_STALE" -> "lectura atrasada"
-        "CLOCK_UNSET" -> "equipo sin hora"
-        "DAILY_LIMIT" -> "límite diario"
-        "FAULT_LATCHED" -> "falla enclavada"
-        else -> block
-    }
 }

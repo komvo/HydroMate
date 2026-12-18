@@ -150,21 +150,6 @@ class DashboardScreen(private val ui: Components) {
         waterRow.addView(waterCopy, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
         waterCard.addView(waterRow)
 
-        section(root, "Entender HydroMate")
-        val learn = group(root)
-        listRow(learn, GlassSymbol.IRRIGATION, "Cómo llegan tus datos", "De la torre a este teléfono") {
-            help("Cómo llegan tus datos", "1. La torre mide pH, temperatura, TDS, luz y nivel de agua.\n\n" +
-                "2. Envía cada lectura cifrada al servidor de HydroMate cuando hay un cambio significativo y, como respaldo, cada 30 s.\n\n" +
-                "3. El servidor la guarda. Mientras ves Inicio o Historial, esta app consulta las últimas lecturas cada 2 s.\n\n" +
-                "Solicitar medición (botón ⟳ o deslizar hacia abajo) pide al equipo una lectura nueva. Si no responde a tiempo, la app lo indica y conserva las lecturas anteriores.\n\n" +
-                "La hora mostrada es la de recepción en el servidor. Una respuesta del servidor no confirma por sí sola que el equipo esté conectado.")
-        }
-        listRow(learn, GlassSymbol.CHEMISTRY, "Qué mide cada sensor", "pH, temperatura, TDS, luz y agua") {
-            help("Qué mide cada sensor", Metric.entries.filter { it != Metric.EC || latest?.ecUsCm != null }
-                .joinToString("\n\n") { "${it.title}: ${it.about}" } +
-                "\n\nAgua: un flotador indica si hay agua en el depósito (lecturas v2 o superiores); los registros v1 muestran un porcentaje relativo." +
-                "\n\nLos rangos de cada variable se ven y se cambian en Cultivo; si una lectura sale de ellos, aparece una alerta.")
-        }
         section(root, "Equipo y control")
         val equipmentGroup = group(root)
         listRow(equipmentGroup, GlassSymbol.CONTROL, "Equipo y control", "Bomba, luces, dosificación y modo", equipment)

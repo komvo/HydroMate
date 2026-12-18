@@ -41,7 +41,7 @@ class MainActivity : Activity() {
     private val pollHandler = Handler(Looper.getMainLooper())
     private val poll = object : Runnable {
         override fun run() {
-            if (active && scenario == 0 && destination in listOf(Destination.HOME, Destination.HISTORY)
+            if (active && scenario == 0 && destination in listOf(Destination.HOME, Destination.HISTORY, Destination.CONTROL)
                 && (state is ReadingState.Ready || state is ReadingState.Empty) && pending?.isDone != false) {
                 refreshData(requestNew = false, background = true)
             }
@@ -62,7 +62,6 @@ class MainActivity : Activity() {
     private var profiles: List<CropProfile>? = null
     private var alertList: AlertList? = null
     private var lights: LightState? = null
-    private var energy: Energy? = null
     private val careErrors = mutableMapOf<String, String>()
     private val careLoading = mutableSetOf<String>()
     private var careBusy: String? = null
@@ -129,6 +128,7 @@ class MainActivity : Activity() {
         scroll = frame.scroll
         content = frame.content
         navigation = frame.navigation
+        scroll.onSwipe = ::swipe
         configureInsets(frame)
         setContentView(frame)
         frame.requestApplyInsets()
@@ -180,6 +180,13 @@ class MainActivity : Activity() {
 
     private fun captureDraft() {
         if (destination == Destination.SETTINGS) settings.draft()?.let { draft = it }
+    }
+    /** Finger drag over the content: the next or previous tab. */
+    private fun swipe(step: Int) {
+        // A drag inside a field being edited moves its text; it must not lose what was typed.
+        if (currentFocus is android.widget.EditText) return
+        val next = destination.beside(step) ?: return
+        navigate(next); ui.slide(content, step)
     }
     private fun navigate(next: Destination) {
         captureDraft()
@@ -327,7 +334,7 @@ class MainActivity : Activity() {
         val latest = (state as? ReadingState.Ready)?.values?.firstOrNull { it.actuators.isNotEmpty() }
         return ControlState(session != null, tower?.canOperate == true, tower?.roleTitle,
             latest?.actuators ?: emptyMap(), latest?.let { it.captured ?: it.received },
-            commandSending, commandResult, commandAccepted, lights, careErrors["lights"], energy, careErrors["energy"],
+            commandSending, commandResult, commandAccepted, lights, careErrors["lights"],
             (state as? ReadingState.Ready)?.deviceState == TelemetryState.STALE, alertList?.openCount)
     }
     private fun sendCommand(label: String, body: JSONObject) = sendCommands(listOf(label to body))
@@ -407,7 +414,7 @@ class MainActivity : Activity() {
     // ---- D87: limits, alerts, profiles, lamps, energy and push -------------------------------
 
     private fun clearCare() {
-        careDevice = null; limits = null; profiles = null; alertList = null; lights = null; energy = null
+        careDevice = null; limits = null; profiles = null; alertList = null; lights = null
         careErrors.clear(); careLoading.clear(); careBusy = null; alertsCheckedAt = 0
     }
 
@@ -415,7 +422,7 @@ class MainActivity : Activity() {
         if (scenario > 0) return
         when (target) {
             Destination.HOME -> { loadAlerts(throttled = true); if (limits == null) loadLimits() }
-            Destination.CONTROL -> { loadLights(); loadEnergy(); loadAlerts(throttled = true) }
+            Destination.CONTROL -> { loadLights(); loadAlerts(throttled = true) }
             Destination.CULTIVATION -> { loadLimits(); loadProfiles() }
             Destination.ALERTS -> loadAlerts()
             else -> Unit
@@ -447,7 +454,6 @@ class MainActivity : Activity() {
     }
 
     private fun loadLights() = care("lights", TowerCare::lights) { lights = it }
-    private fun loadEnergy() = care("energy", { s, d, t, p -> TowerCare.energy(s, d, t, p) }) { energy = it }
     private fun loadLimits() = care("limits", TowerCare::limits) { limits = it }
     private fun loadProfiles() = care("profiles", { s, _, t, p -> TowerCare.profiles(s, t, p) }) { profiles = it }
     private fun loadAlerts(throttled: Boolean = false) {

@@ -5,7 +5,7 @@ import java.time.Instant
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** D87: lamp state, limits, alerts, crop profiles and estimated energy, as the API returns them. */
+/** D87: lamp state, limits, alerts, and crop profiles, as the API returns them. */
 data class LightState(val mode: String?, val on: Boolean?, val state: String?, val confirmedAt: Instant?) {
     val modeText get() = when (mode) { "ON" -> "prendidas a mano"; "OFF" -> "apagadas a mano"; "AUTO" -> "automático por luz"; else -> "sin confirmar" }
     val stateText get() = when (state) {
@@ -63,8 +63,6 @@ data class CropProfile(
     }
 }
 
-data class EnergyDay(val date: String, val pumpMinutes: Double, val pumpWh: Double)
-data class Energy(val days: List<EnergyDay>, val totalWh: Double, val watts: Int, val lightsNote: String)
 
 class CareRejected(message: String) : java.io.IOException(message)
 
@@ -175,19 +173,6 @@ object TowerCare {
     fun deleteProfile(base: String, token: String, production: Boolean, id: Long) {
         val (status, json) = AuthApi.call(base, "/api/crop-profiles/$id", "DELETE", token, null, production)
         check(status, json)
-    }
-
-    fun energy(base: String, device: String, token: String, production: Boolean, days: Int = 7): Energy {
-        val (status, json) = AuthApi.call(base, path(device, "energy") + "?days=$days", "GET", token, null, production)
-        check(status, json)
-        return parseEnergy(json)
-    }
-
-    fun parseEnergy(json: JSONObject): Energy {
-        val days = json.optJSONArray("days") ?: JSONArray()
-        return Energy((0 until days.length()).map { i -> days.getJSONObject(i).let {
-            EnergyDay(it.getString("date"), it.getDouble("pump_minutes"), it.getDouble("pump_wh")) } },
-            json.optDouble("total_wh", 0.0), json.optInt("pump_watts", 25), json.optString("lights"))
     }
 
     /** Returns whether the server has Firebase configured (it may accept the token and still not send). */

@@ -3,6 +3,7 @@ package com.hydromate.mobile.ui
 import android.graphics.Color
 import android.graphics.drawable.StateListDrawable
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.LinearLayout
 import com.hydromate.mobile.R
@@ -21,9 +22,36 @@ class AeroBottomNavigation(private val ui: Components) : LinearLayout(ui.context
             outlineAmbientShadowColor = ui.color(R.color.sky_deep); outlineSpotShadowColor = ui.color(R.color.sky_deep)
         }
     }
+    private var items = emptyList<Destination>()
+    private var open: (Destination) -> Unit = {}
+    private var startX = 0f
+    private var sliding = false
+    private fun tabAt(x: Float) = (0 until childCount).firstOrNull { x < getChildAt(it).right } ?: (childCount - 1)
+
+    /** Sliding the finger along the bar lights each tab; lifting it opens the one underneath. */
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) { startX = event.x; sliding = false }
+        if (event.actionMasked == MotionEvent.ACTION_MOVE && kotlin.math.abs(event.x - startX) > ui.dp(14)) sliding = true
+        return sliding
+    }
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) { startX = event.x; return true }
+        if (!sliding) { if (kotlin.math.abs(event.x - startX) > ui.dp(14)) sliding = true else return true }
+        val over = tabAt(event.x)
+        val lifted = event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL
+        for (i in 0 until childCount) getChildAt(i).isPressed = !lifted && i == over
+        if (lifted) {
+            sliding = false
+            if (event.actionMasked == MotionEvent.ACTION_UP) { performClick(); items.getOrNull(over)?.let(open) }
+        }
+        return true
+    }
+    override fun performClick(): Boolean = super.performClick()
+
     fun show(destination: Destination, navigate: (Destination) -> Unit) {
         removeAllViews()
-        Destination.entries.filter { it.inNavigation }.forEach { item ->
+        items = Destination.tabs; open = navigate
+        items.forEach { item ->
             val selected = destination == item || (destination == Destination.ALERTS && item == Destination.HOME)
             val tab = ui.column().apply {
                 gravity = Gravity.CENTER; minimumHeight = ui.dp(58)

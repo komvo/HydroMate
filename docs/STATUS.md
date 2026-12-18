@@ -11,6 +11,8 @@
   - Crear, editar, duplicar, clonar públicos y activar.
 - Modo automático/manual con la nota de las protecciones.
 - Energía estimada de la bomba.
+  (En la 1.0.1 ya no se muestra en la app.)
+- App 1.0.1 (18/12): pestañas con el dedo, «Dosificación» en Control y sin consumo estimado ni Créditos (D87).
 - Estado de calibración en Control.
 - App **1.0.0** (versionCode 10) con APK release firmado.
 - Pruebas:

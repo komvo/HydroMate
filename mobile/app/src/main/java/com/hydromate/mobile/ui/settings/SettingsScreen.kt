@@ -12,6 +12,7 @@ import com.hydromate.mobile.BuildConfig
 import com.hydromate.mobile.Session
 import com.hydromate.mobile.Tower
 import com.hydromate.mobile.ui.*
+import com.hydromate.mobile.ui.history.Metric
 
 data class ConnectionSettings(val server: String, val device: String, val name: String, val ageMinutes: Int,
     val environment: ConnectionEnvironment = ConnectionEnvironment.DEVELOPMENT) {
@@ -176,6 +177,22 @@ class SettingsScreen(private val ui: Components) {
         updateState(state, scenario > 0)
         }
 
+        val hasEc = (state as? ReadingState.Ready)?.values?.firstOrNull()?.ecUsCm != null
+        section(root, "Entender HydroMate")
+        val learn = group(root)
+        listRow(learn, GlassSymbol.IRRIGATION, "Cómo llegan tus datos", "De la torre a este teléfono") {
+            help("Cómo llegan tus datos", "1. La torre mide pH, temperatura, TDS, luz y nivel de agua.\n\n" +
+                "2. Envía cada lectura cifrada al servidor de HydroMate cuando hay un cambio significativo y, como respaldo, cada 30 s.\n\n" +
+                "3. El servidor la guarda. Mientras ves Inicio o Historial, esta app consulta las últimas lecturas cada 2 s.\n\n" +
+                "Solicitar medición (botón ⟳ o deslizar hacia abajo) pide al equipo una lectura nueva. Si no responde a tiempo, la app lo indica y conserva las lecturas anteriores.\n\n" +
+                "La hora mostrada es la de recepción en el servidor. Una respuesta del servidor no confirma por sí sola que el equipo esté conectado.")
+        }
+        listRow(learn, GlassSymbol.CHEMISTRY, "Qué mide cada sensor", "pH, temperatura, TDS, luz y agua") {
+            help("Qué mide cada sensor", Metric.entries.filter { it != Metric.EC || hasEc }
+                .joinToString("\n\n") { "${it.title}: ${it.about}" } +
+                "\n\nAgua: un flotador indica si hay agua en el depósito (lecturas v2 o superiores); los registros v1 muestran un porcentaje relativo." +
+                "\n\nLos rangos de cada variable se ven y se cambian en Cultivo; si una lectura sale de ellos, aparece una alerta.")
+        }
         section(root, "Apariencia")
         val design = card(root)
         design.addView(text("Jardín líquido", 20, true))
@@ -200,20 +217,10 @@ class SettingsScreen(private val ui: Components) {
             if (scenario > 0) demo.addView(button("Salir de la demostración", { changeScenario(0) }), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
 
-        section(root, "Créditos")
-        val credits = card(root)
-        val creditRow = row()
-        creditRow.addView(image(R.drawable.brand_isotipo, 56))
-        creditRow.addView(text("Logo e identidad de marca HydroMate (02/11/2026).\nEmblema, iconos y fondo vegetal originales generados con IA para HydroMate.\nCristal: gráficos nativos propios que desenfocan el fondo local.\nTipografías: Urbanist y Manrope (SIL Open Font License).", 14, tint = muted),
-            LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
-        credits.addView(creditRow)
-        credits.addView(button("Acerca del diseño", {
-            help("HydroMate · Jardín líquido", "Inspirado en el optimismo ecológico de Frutiger Aero y en la jerarquía de materiales translúcidos de las interfaces actuales.\n\nEl emblema es decorativo: no representa volumen, plantas activas ni estado físico. El cristal desenfoca solo el fondo vegetal local; no refracta contenido en tiempo real.\n\nLas referencias visuales, procedencia y avisos están en la documentación del proyecto.")
-        }, false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         // Seven taps on the version open developer mode, as in Android's own settings.
         var taps = 0
-        credits.addView(text("HydroMate ${BuildConfig.VERSION_NAME} · Jardín líquido", 12, tint = muted).apply {
-            setPadding(0, dp(8), 0, dp(8))
+        root.addView(text("HydroMate ${BuildConfig.VERSION_NAME}", 13, tint = backdropMuted).apply {
+            gravity = android.view.Gravity.CENTER; setPadding(0, dp(16), 0, dp(12))
             setOnClickListener { if (!developer && ++taps >= 7) { taps = 0; setDeveloper(true) } }
         })
     }

@@ -1,5 +1,6 @@
 package com.hydromate.mobile
 
+import com.hydromate.mobile.ui.Destination
 import com.hydromate.mobile.ui.control.ControlState
 import com.hydromate.mobile.ui.cultivation.rangeNumber
 import com.sun.net.httpserver.HttpServer
@@ -9,7 +10,7 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
-/** D87: lamp state, limits, alerts, profiles, energy and push registration as the app sees them. */
+/** D87: lamp state, limits, alerts, profiles and push registration as the app sees them. */
 class TowerCareTest {
     private data class Seen(val method: String, val path: String, val query: String?, val body: String, val auth: String?)
 
@@ -104,7 +105,7 @@ class TowerCareTest {
         } finally { server.stop(0) }
     }
 
-    @Test fun lamp_answer_and_energy_are_parsed_and_marked_estimated() {
+    @Test fun lamp_answer_is_parsed() {
         val lights = TowerCare.parseLights(JSONObject().put("light", "DARK").put("light_on", true).put("light_mode", "AUTO")
             .put("confirmed_at", "2026-12-17T18:05:00Z"))
         assertEquals("automático por luz", lights.modeText)
@@ -113,11 +114,27 @@ class TowerCareTest {
         val unknown = TowerCare.parseLights(JSONObject().put("light", JSONObject.NULL).put("light_on", JSONObject.NULL)
             .put("light_mode", JSONObject.NULL).put("confirmed_at", JSONObject.NULL))
         assertNull(unknown.mode); assertNull(unknown.on); assertNull(unknown.confirmedAt)
-        val energy = TowerCare.parseEnergy(JSONObject().put("estimated", true).put("pump_watts", 25).put("total_wh", 0.6)
-            .put("lights", "Sin estimar: falta firmware.").put("days", JSONArray().put(JSONObject().put("date", "2026-12-17")
-                .put("pump_minutes", 1.5).put("pump_wh", 0.6))))
-        assertEquals(1.5, energy.days[0].pumpMinutes, 0.0)
-        assertEquals(25, energy.watts)
+    }
+
+    @Test fun control_says_what_keeps_the_tower_from_dosing() {
+        val base = mapOf("pump" to "RUNNING", "dosing_auto" to "true", "dosing_block" to "PH_NOT_CALIBRATED", "dosing_fault" to "NONE",
+            "ph_calibration" to "default", "tds_calibration" to "default")
+        val state = ControlState(actuators = base)
+        assertEquals(listOf("pH: calibración sin guardar", "TDS: calibración sin guardar"), state.dosingMissing.map { it.first })
+        assertTrue(state.calibrationMissing)
+        // The block only names the first reason; the rest must show too.
+        val dry = ControlState(actuators = base + mapOf("pump" to "BLOCKED_LOW_LEVEL", "dosing_block" to "LOW_LEVEL", "dosing_auto" to "false"))
+        assertEquals(4, dry.dosingMissing.size)
+        val ready = ControlState(actuators = base + mapOf("ph_calibration" to "current", "tds_calibration" to "current", "dosing_block" to "PUMP_NOT_RUNNING"))
+        assertTrue(ready.dosingMissing.isEmpty()); assertFalse(ready.calibrationMissing)
+        assertTrue(ControlState().dosingMissing.isEmpty())
+    }
+
+    @Test fun swipe_moves_one_tab_and_stops_at_the_ends() {
+        assertEquals(Destination.HISTORY, Destination.HOME.beside(1))
+        assertEquals(Destination.CONTROL, Destination.SETTINGS.beside(-1))
+        assertNull(Destination.HOME.beside(-1)); assertNull(Destination.SETTINGS.beside(1))
+        assertEquals(Destination.HISTORY, Destination.ALERTS.beside(1))
     }
 
     @Test fun automatic_or_manual_mode_follows_the_reported_state() {

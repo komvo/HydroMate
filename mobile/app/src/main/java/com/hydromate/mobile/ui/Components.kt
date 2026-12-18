@@ -273,6 +273,14 @@ class Components(val context: Context) {
             view.animate().alpha(1f).translationY(0f).setDuration(180).start()
         }
     }
+    /** Enters from the side the finger came from. */
+    fun slide(view: View, direction: Int) {
+        if (ValueAnimator.areAnimatorsEnabled()) {
+            view.animate().cancel()
+            view.alpha = .4f; view.translationY = 0f; view.translationX = dp(56).toFloat() * direction
+            view.animate().alpha(1f).translationX(0f).setDuration(200).start()
+        } else { view.alpha = 1f; view.translationX = 0f }
+    }
     fun number(value: Double) = String.format(Locale.getDefault(), "%.2f", value)
     fun date(value: Instant) = DateTimeFormatter.ofPattern("dd MMM yyyy · HH:mm:ss", Locale.getDefault())
         .withZone(ZoneId.systemDefault()).format(value)
@@ -320,20 +328,53 @@ class GlassScaffold(val ui: Components) : FrameLayout(ui.context) {
 
 class RefreshScrollView(context: Context) : ScrollView(context) {
     var onRefresh: (() -> Unit)? = null
+    /** Horizontal drag over the content: +1 next tab, -1 previous. Views that own the drag (the chart) keep it. */
+    var onSwipe: ((Int) -> Unit)? = null
     private var startX = 0f
     private var startY = 0f
     private var atTop = false
+    private var swiping = false
+    private var vertical = false
+    private fun px(dp: Int) = dp * resources.displayMetrics.density
     override fun performClick(): Boolean = super.performClick()
+    private fun begin(event: MotionEvent) {
+        startX = event.x; startY = event.y; atTop = scrollY == 0; swiping = false; vertical = false
+    }
+    /** The first clear direction wins, so a vertical scroll never turns into a tab change. */
+    private fun startsSwipe(event: MotionEvent): Boolean {
+        if (swiping) return true
+        if (onSwipe == null || vertical || event.actionMasked != MotionEvent.ACTION_MOVE) return false
+        val dx = kotlin.math.abs(event.x - startX); val dy = kotlin.math.abs(event.y - startY)
+        if (event.pointerCount > 1 || (dy > px(10) && dy >= dx)) vertical = true
+        else if (dx > px(20) && dx > dy * 1.5f) swiping = true
+        return swiping
+    }
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            startX = event.x; startY = event.y; atTop = scrollY == 0
-        }
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) begin(event)
+        if (startsSwipe(event)) return true
+        // A busy phone can deliver DOWN and UP without moves between: a long drag must never press a button.
+        if (event.actionMasked == MotionEvent.ACTION_UP &&
+            (kotlin.math.abs(event.x - startX) > px(20) || kotlin.math.abs(event.y - startY) > px(20))) return true
         if (event.actionMasked == MotionEvent.ACTION_MOVE && atTop && onRefresh != null
             && event.y - startY > 100 * resources.displayMetrics.density
             && kotlin.math.abs(event.x - startX) < 50 * resources.displayMetrics.density) return true
         return super.onInterceptTouchEvent(event)
     }
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (startsSwipe(event)) {
+            val dx = event.x - startX
+            when (event.actionMasked) {
+                MotionEvent.ACTION_MOVE -> getChildAt(0)?.translationX = dx * .35f
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    swiping = false
+                    getChildAt(0)?.animate()?.translationX(0f)?.setDuration(150)?.start()
+                    // The parent class saw the DOWN: let it drop its own drag state.
+                    MotionEvent.obtain(event).let { it.action = MotionEvent.ACTION_CANCEL; super.onTouchEvent(it); it.recycle() }
+                    if (event.actionMasked == MotionEvent.ACTION_UP && kotlin.math.abs(dx) > px(64)) onSwipe?.invoke(if (dx < 0) 1 else -1)
+                }
+            }
+            return true
+        }
         if (event.actionMasked == MotionEvent.ACTION_UP && atTop && onRefresh != null
             && event.y - startY > 100 * resources.displayMetrics.density
             && kotlin.math.abs(event.x - startX) < 50 * resources.displayMetrics.density) {

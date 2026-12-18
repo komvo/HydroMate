@@ -17,7 +17,12 @@ enum class Destination(val title: String, val icon: GlassSymbol, val inNavigatio
     CONTROL("Control", GlassSymbol.CONTROL),
     SETTINGS("Más", GlassSymbol.SETTINGS),
     // D87: opened from Inicio, Control or a notification; not a tab of its own.
-    ALERTS("Alertas", GlassSymbol.CONTROL, false)
+    ALERTS("Alertas", GlassSymbol.CONTROL, false);
+
+    /** The tab beside this one, or null at either end. Alertas counts as Inicio, like in the bar. */
+    fun beside(step: Int): Destination? = tabs.getOrNull(tabs.indexOf(if (inNavigation) this else HOME) + step)
+
+    companion object { val tabs = entries.filter { it.inNavigation } }
 }
 
 enum class FailureKind(val title: String, val explanation: String) {

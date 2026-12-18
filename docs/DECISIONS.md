@@ -1262,6 +1262,13 @@ Cierre del alcance para la entrega final. Todo es aditivo: una migración que so
   - Pantalla nueva de Alertas, aviso de alertas en Inicio y notificaciones en «Más».
   - Revisión heurística y de accesibilidad en `UX_ANALYSIS.md`.
 
+**Ajustes 1.0.1 (18/12, primera prueba con plantas):**
+- Se quitó de la app el consumo estimado (el endpoint `energy` sigue en la API) y la sección Créditos. Las licencias de las fuentes siguen dentro del APK (`assets/licenses`).
+- «Entender HydroMate» pasó de Inicio a «Más».
+- Las pestañas se recorren deslizando el dedo sobre el contenido o sobre la barra. La gráfica del Historial conserva su gesto, y un arrastre nunca cuenta como toque en un botón.
+- Control reemplaza «Calibración de sensores» por «Dosificación»: lista todo lo que le falta a la torre para dosificar sola. El firmware solo informa el primer bloqueo.
+- El aviso de calibración aparece solo si la torre reporta `default` o `expired`. La torre seguía en `default`: ajustar el potenciómetro de la placa no guarda nada, falta `CAL PH SAVE` / `CAL TDS` por serie.
+
 Límites conocidos:
 - El push no se ha probado de punta a punta mientras no exista el proyecto de Firebase.
 - El estado de las luces depende de que la torre conteste la orden.
